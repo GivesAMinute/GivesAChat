@@ -36,7 +36,8 @@ export default {
     include: [
       "test/razoEmotes.test.mjs",
       "test/veloraSocketTransform.test.mjs",
-      "test/claimDetection.test.mjs"
+      "test/claimDetection.test.mjs",
+      "test/platformNormalise.test.mjs"
     ],
     environment: "node"
   }

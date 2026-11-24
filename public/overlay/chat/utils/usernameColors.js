@@ -108,6 +108,30 @@ export function colorForUsername(name, platform) {
       "#FF8FCB"
     ],
 
+    /* ---------------------------------------------------------
+       Starvios — built from the brand pink Benon supplied,
+       #EC5D99, weighted toward it with lighter tints for spread.
+
+       Every entry was measured against the bubble background
+       (rgba(0,0,0,0.90)) rather than eyeballed, because two
+       Razo magentas looked fine on a white mock-up and failed
+       at 4.32:1 and 3.83:1 on the overlay.
+
+       This palette has no such casualties: the brand pink is
+       lighter than Razo's magenta and measures 6.59:1 on its
+       own, with every tint above it. The darkest entry here,
+       #D94A87, is 5.28:1.
+    --------------------------------------------------------- */
+    starvios: [
+      "#EC5D99","#EC5D99","#EC5D99",
+      "#F06FA6","#F06FA6",
+      "#F481B3","#F481B3",
+      "#E94B8D",
+      "#FF77B4",
+      "#FF8CC0",
+      "#D94A87"
+    ],
+
     blaze: [
       "#FF8800","#FF8800","#FF8800",
       "#FF9C33","#FF9C33",

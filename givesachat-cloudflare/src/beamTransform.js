@@ -158,13 +158,82 @@ const PLATFORM_ALIASES = {
      rendering as it does today and platformsSeen on
      /beam/status will name it the next time Benon is live.
   --------------------------------------------------------- */
-  razotv: "razo",
-  "razo_tv": "razo",
-  "razo-tv": "razo",
-  "razo.tv": "razo",
-  razosocial: "razo",
-  razolive: "razo"
+  /* Razo and Starvios needed no entries here — the suffix
+     rule below resolves every spelling either is likely to
+     arrive as. Kept empty on purpose rather than filled with
+     guesses: an alias list of maybes is a list nobody can
+     later tell the verified entries apart in. */
 };
+
+/* ---------------------------------------------------------
+   ⭐ PLATFORMS WE HAVE ARTWORK FOR.
+
+   Mirrors public/icons/. The overlay builds its icon path as
+   /icons/<platform>.png and falls back to the Beam logo when
+   that 404s, so this set is the difference between a platform
+   showing its own badge and showing Beam's.
+--------------------------------------------------------- */
+const KNOWN_PLATFORMS = new Set([
+  "arena", "beam", "bitchute", "blaze", "facebook", "kick",
+  "nimotv", "odysee", "pilled", "razo", "rumble", "starvios",
+  "twitch", "velora", "vpzone", "youtube"
+]);
+
+/* ---------------------------------------------------------
+   ⭐ BEAM DECORATES ITS LABELS, SO UNDECORATE THEM.
+
+   Three times now Beam's name for a platform has not been the
+   platform's name, and each time it cost a debugging session:
+
+     blazestream   should have been  blaze
+     arenasocial   should have been  arena
+     starvios?     still unconfirmed
+
+   Each was previously fixed by adding a hand-written alias
+   after the fact, which only ever fixes the one already found.
+   The pattern is the same every time — the platform name plus
+   a suffix — so this strips the suffix instead of enumerating
+   the results.
+
+   ⚠️ EXACT MATCH IS TRIED FIRST, and that ordering is
+   load-bearing: "nimotv" IS the platform's name, and stripping
+   "tv" from it would produce "nimo", which is nothing. Only a
+   label that is NOT already known gets taken apart, and the
+   result is only used if it lands on something we recognise.
+   A label that strips to nothing familiar is passed through
+   untouched, exactly as before.
+
+   So Starvios now resolves whether Beam calls it starvios,
+   starviostv, starvios-tv, starvios.com, starvioslive or
+   starviossocial — without anyone having guessed which.
+--------------------------------------------------------- */
+const PLATFORM_SUFFIXES = ["tv", "live", "social", "stream", "chat", "com"];
+
+export function normalisePlatform(senderType) {
+  const raw = String(senderType || "beam").toLowerCase();
+
+  // An explicit alias always wins.
+  if (PLATFORM_ALIASES[raw]) return PLATFORM_ALIASES[raw];
+
+  // Already correct — including names that END in a suffix.
+  if (KNOWN_PLATFORMS.has(raw)) return raw;
+
+  // Punctuation only: "razo.tv" and "razo-tv" are both razotv.
+  const bare = raw.replace(/[^a-z0-9]/g, "");
+  if (KNOWN_PLATFORMS.has(bare)) return bare;
+
+  for (const suffix of PLATFORM_SUFFIXES) {
+    if (bare.length > suffix.length && bare.endsWith(suffix)) {
+      const stripped = bare.slice(0, -suffix.length);
+      if (KNOWN_PLATFORMS.has(stripped)) return stripped;
+    }
+  }
+
+  /* Unrecognised: pass through unchanged. The overlay renders
+     it with the Beam icon, which is the honest answer — we do
+     not have artwork for it. */
+  return raw;
+}
 
 /* ---------------------------------------------------------
    Beam sends badges as objects — [{type:"owner"},{type:"vip"}] —
@@ -463,9 +532,17 @@ export function transformBeamMessage(raw) {
 
   const senderType = String(raw.senderType || "beam").toLowerCase();
 
-  if (IGNORED_SENDER_TYPES.includes(senderType)) return null;
+  const platform = normalisePlatform(senderType);
 
-  const platform = PLATFORM_ALIASES[senderType] || senderType;
+  /* Checked against BOTH the raw label and the normalised one.
+     Raw alone was how "arenasocial" slipped past a list that
+     already contained "arena" and produced a double render;
+     normalised alone could un-ignore a label that is listed
+     literally. Checking both can only ever ignore more. */
+  if (IGNORED_SENDER_TYPES.includes(senderType) ||
+      IGNORED_SENDER_TYPES.includes(platform)) {
+    return null;
+  }
 
   const meta = raw.senderMeta || {};
   const html = deltaToHtml(raw.content?.ops, platform);
