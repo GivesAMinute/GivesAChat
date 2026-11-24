@@ -1,0 +1,24 @@
+# Files in public/ that must NOT be uploaded as public static assets.
+#
+# Wrangler does NOT read .gitignore when building the asset list — it
+# uploads everything under the assets directory. .DS_Store is already
+# git-ignored and was still served publicly:
+#
+#   + /icons/.DS_Store
+#   + /.DS_Store
+#
+# Pages used to exclude dotfiles automatically; Workers does not, so
+# they have to be listed here. They are macOS folder metadata, which
+# lists the filenames in a directory — junk rather than a secret, but
+# nothing anyone should be able to fetch from the overlay.
+#
+# .gitignore syntax.
+
+.DS_Store
+**/.DS_Store
+
+# Editor and OS clutter, for the same reason.
+Thumbs.db
+**/Thumbs.db
+*.swp
+.vscode/
