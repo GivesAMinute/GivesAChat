@@ -39,7 +39,7 @@ const MAX_LINES = 24;
    because it answers confidently and wrongly.
 --------------------------------------------------------- */
 const INTERESTING =
-  /^\[(RewardSounds|TTS|Audio|Overlay|Overlay WS|Streamlabs|BEAM|CLAIM|Velora)\]/i;
+  /^\[(RewardSounds|TTS|Audio|Overlay|Overlay WS|Streamlabs|BEAM|CLAIM|Velora|Header)\]/i;
 
 export function setupDebugPanel() {
   let on = false;

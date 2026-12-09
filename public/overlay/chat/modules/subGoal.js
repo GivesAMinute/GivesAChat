@@ -29,6 +29,7 @@
 const GOAL_POLL_MS = 30000;
 
 let lastPercent = null;
+let loggedOnce = false;
 
 function el(id) {
   return document.getElementById(id);
@@ -48,6 +49,23 @@ export async function fetchSubGoal() {
     const data = await res.json();
 
     const goal = data?.goal || null;
+
+    /* ---------------------------------------------------------
+       First response only, so ?debug=1 can answer the one
+       question a blank bar cannot: did Velora return a goal?
+
+       Logged once rather than every 30s — a poll that narrates
+       itself forever buries everything else in the panel, and
+       the answer does not change on its own.
+    --------------------------------------------------------- */
+    if (!loggedOnce) {
+      loggedOnce = true;
+      console.log(
+        `[Header] sub goal: ok=${data?.ok} ` +
+        `goal=${goal ? JSON.stringify(goal) : "null"}` +
+        (data?.error ? ` error=${data.error}` : "")
+      );
+    }
 
     /* ⭐ NO GOAL MEANS NO BAR.
 

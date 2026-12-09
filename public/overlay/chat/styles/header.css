@@ -247,9 +247,19 @@
 /* ⭐ No goal set, or Velora unreachable: show nothing at all.
 
    An empty track on stream reads as broken, and the streamer
-   cannot tell "no goal" from "request failed" by looking. */
+   cannot tell "no goal" from "request failed" by looking.
+
+   ⚠️ !important IS LOAD-BEARING. .obs-only is declared
+
+     .obs-only { display: block !important; }
+
+   so a plain `display: none` here loses to it no matter how
+   specific the selector — !important beats specificity. The
+   box then sits on the overlay as an empty neon track forever,
+   which is exactly what happened on the first attempt and
+   looked like a fetch bug rather than a CSS one. */
 #subgoal-box.subgoal-hidden {
-  display: none;
+  display: none !important;
 }
 
 #subgoal-track {
