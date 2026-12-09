@@ -175,7 +175,7 @@
      briefly tied together by a calc, but the sub goal ended up
      overlapping this bar's band on purpose, so --subgoal-top
      is now its own value. Moving this moves one bar. */
-  --givers-top: 135px;
+  --givers-top: 136px;
 
   /* ---------------------------------------------------------
      ⭐ Aligned to the "I" in GIVES, not to the GIVERS bar.
@@ -287,11 +287,22 @@
      where it meets the logo. Ramping the black from fully
      transparent at the top means there is no edge to see — the
      bar emerges out of the artwork instead of covering it. */
+  /* ⭐ NEARLY OPAQUE AT THE BOTTOM, and that is what makes the
+     GIVERS bar look like it slides out from underneath.
+
+     The stacking was never the problem — this box is
+     z-index 1000000 and the GIVERS bar is 1, so it has always
+     drawn on top. But at 0.60 the lower half was translucent
+     enough that the GIVERS bar's outline showed straight
+     THROUGH it, which reads as two overlapping panels rather
+     than one tucked behind the other.
+
+     Occlusion is what sells depth, not z-order. */
   background: linear-gradient(
     to bottom,
     rgba(0, 0, 0, 0) 0%,
-    rgba(0, 0, 0, 0.30) 45%,
-    rgba(0, 0, 0, 0.60) 100%
+    rgba(0, 0, 0, 0.45) 40%,
+    rgba(0, 0, 0, 0.94) 100%
   );
 
   /* ⭐ VISIBLE, not hidden — and that is a change.
@@ -406,42 +417,23 @@
      still belongs to the header's neon while the fill reads
      as its own thing.
 
-     DARKER AND MORE PRESENT, which pull in opposite
-     directions on a near-black bar: a darker blue alone just
-     sinks into the track. So the depth comes from the colour
-     (#0000b8 up to #0000ee, a deeper blue than the first
-     #0000ff) and the presence comes from two other things —
-     full opacity, where it used to sit at 0.90 and let the
-     black panel show through, and a brighter leading edge so
-     the end of the fill reads as a defined boundary rather
-     than petering out.
-
-     The upward fade is also pulled back — 60% to 45% to 28%,
-     so more of the fill is solid colour and less of it is
-     dissolving into the logo.
-
-     ⭐ SECOND PASS at "more noticeable". Pure blue on a
-     near-black bar is the hardest colour in the spectrum to
-     see: it is the darkest of the three channels to the human
-     eye, so #0000ee against #000 carries far less apparent
+     FLAT, no gradient. The fill went #0000ff -> a deep
+     gradient -> a deep-to-bright gradient, all of it chasing
+     the same problem: blue is the darkest channel to the human
+     eye, so blue on near-black carries much less apparent
      contrast than its hex suggests.
 
-     Fighting that with brightness alone would undo "darker",
-     so instead the fill now has a RANGE. It stays deep at the
-     left and climbs to a genuinely light blue at the leading
-     edge, which gives the progress a bright boundary your eye
-     can land on while the body of the bar stays dark. A thin
-     inset highlight along the bottom adds the same without
-     lightening the whole block. */
-  background: linear-gradient(
-    90deg,
-    #0a0ac8 0%,
-    #1c1ce0 60%,
-    #4747ff 100%
-  );
+     A gradient was the wrong answer anyway. On a progress bar
+     a colour ramp implies the colour MEANS something — that
+     the far end is a different state — when all it ever meant
+     here was "hard to see". Visibility now comes from the
+     moving stripes below, which the eye catches far more
+     readily than any shade of blue, and the colour is one
+     value that is easy to change. */
+  background: #2222ee;
 
-  /* Clipped to the fill, so it tracks the progress edge. */
-  box-shadow: inset 0 -6px 10px -5px rgba(120, 120, 255, 0.85);
+  /* The moving stripes below are positioned against this. */
+  position: relative;
 
   /* ---------------------------------------------------------
      ⭐ The fill fades out upward too.
@@ -466,6 +458,54 @@
   /* Eases to the new value instead of jumping, so a sub landing
      mid-stream is a visible sweep rather than a blink. */
   transition: width 600ms ease-out;
+}
+
+/* ---------------------------------------------------------
+   ⭐ MOVING STRIPES — the thing that says "progress bar".
+
+   A static coloured rectangle is just a rectangle; the slow
+   diagonal crawl is the universal idiom for a bar that is
+   filling, and motion is far easier to notice than colour.
+   That is also why this does more for visibility than any of
+   the three blues that came before it.
+
+   Kept deliberately quiet: 10% white, a 2.6s cycle, and the
+   stripes travel left-to-right in the direction the bar
+   grows. On a stream the eye should register "that is
+   filling" in passing, not be pulled away from the content.
+
+   Drawn on a pseudo-element rather than as an extra
+   background layer on #subgoal-fill so the flat colour stays
+   a single, obvious value to change.
+
+   The whole thing is clipped twice over — by the fill's own
+   width and by #subgoal-track's overflow — so the stripes
+   can never appear beyond the progress edge.
+--------------------------------------------------------- */
+#subgoal-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+
+  background-image: repeating-linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.10) 0 10px,
+    rgba(255, 255, 255, 0) 10px 22px
+  );
+
+  /* Matches the 22px stripe period so the loop is seamless —
+     a mismatch here makes the pattern visibly jump each
+     cycle, which is worse than no animation at all. */
+  background-size: 22px 100%;
+
+  animation: subgoalStripes 2.6s linear infinite;
+
+  pointer-events: none;
+}
+
+@keyframes subgoalStripes {
+  from { background-position: 0 0; }
+  to   { background-position: 22px 0; }
 }
 
 #subgoal-text {
