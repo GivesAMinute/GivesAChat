@@ -257,17 +257,46 @@
   width: var(--subgoal-width);
   height: var(--subgoal-height);
 
+  /* ---------------------------------------------------------
+     ⭐ OPEN AT THE TOP, so it reads as part of the logo
+        rather than a box parked on top of it.
+
+     Three things together make the top edge disappear, and all
+     three are needed — leave any one out and the rectangle
+     comes back:
+
+       1. No top border. A 2px magenta line across the top is
+          the single strongest "this is a box" signal.
+       2. Square top corners. A radius on a border that is not
+          drawn still shapes the background, leaving two little
+          notches where the logo shows through.
+       3. A downward-only glow. The old shadow was centred
+          (0 0 Npx) so it haloed the top edge just as brightly
+          as the bottom, redrawing the outline the missing
+          border had removed.
+  --------------------------------------------------------- */
   border: 2px solid #ff00ff;
-  border-radius: 4px;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
 
+  /* Y-offset, no top spill. */
   box-shadow:
-    0 0 10px rgba(255, 0, 255, 0.9),
-    0 0 22px rgba(255, 0, 255, 0.55),
-    0 0 40px rgba(255, 0, 255, 0.35);
+    0 5px 12px rgba(255, 0, 255, 0.55),
+    0 9px 26px rgba(255, 0, 255, 0.30);
 
-  /* The track needs something to read against; the GIVERS bar
-     gets away with transparent because it is only text. */
-  background: rgba(0, 0, 0, 0.55);
+  /* ⭐ The backdrop fades in from nothing.
+
+     The text still needs something to sit against at the
+     bottom, but a flat panel would give a hard horizontal line
+     where it meets the logo. Ramping the black from fully
+     transparent at the top means there is no edge to see — the
+     bar emerges out of the artwork instead of covering it. */
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.30) 45%,
+    rgba(0, 0, 0, 0.60) 100%
+  );
 
   overflow: hidden;
   pointer-events: none;
@@ -329,6 +358,26 @@
     rgba(255, 0, 255, 0.85),
     rgba(234, 51, 247, 0.95)
   );
+
+  /* ---------------------------------------------------------
+     ⭐ The fill fades out upward too.
+
+     Without this the progress fill is a solid magenta block
+     with a crisp top edge, which redraws exactly the hard line
+     the missing border was there to avoid — the box would read
+     as a rectangle again wherever the fill reaches.
+
+     Masked rather than given a transparent gradient background
+     so the horizontal brand gradient above survives: a mask
+     controls alpha independently of colour.
+
+     ⚠️ ON THE FILL, NOT THE BOX. Masking #subgoal-box would
+     fade its children too, including the text, and a goal
+     title that dissolves at the top is unreadable on stream.
+     The text sits in a separate layer and stays fully opaque.
+  --------------------------------------------------------- */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 60%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 60%);
 
   /* Eases to the new value instead of jumping, so a sub landing
      mid-stream is a visible sweep rather than a blink. */
