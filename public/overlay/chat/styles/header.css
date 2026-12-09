@@ -184,12 +184,13 @@
 
      That is a reading off a picture, so treat it as ±10 and
      nudge this one value if it sits proud of the letter.
+     Measured at 100, moved to 115 by eye on stream.
 
      NOTE the GIVERS bar keeps its own hardcoded left: 190px.
      The two bars are deliberately NOT aligned to each other
      any more, so this variable moves the sub goal alone.
   --------------------------------------------------------- */
-  --subgoal-left: 100px;
+  --subgoal-left: 115px;
 
   /* ⭐ 15% smaller, applied to every dimension rather than
      just the width, so the bar shrinks instead of squashing:
