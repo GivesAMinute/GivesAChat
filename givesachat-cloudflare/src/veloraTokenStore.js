@@ -32,7 +32,18 @@ export class VeloraTokenStore {
       refresh_token: json.refresh_token || null,
       expires_in: json.expires_in,
       expires_at: Date.now() + (json.expires_in * 1000),
-      saved_at: Date.now()
+      saved_at: Date.now(),
+
+      /* ⭐ Recorded so /velora/status can answer "does this
+         token actually hold channel:read?" without anyone
+         guessing from the scope list in veloraAuth.js.
+
+         Scopes are stamped at ISSUE time, so that list is what
+         the NEXT login will request, not what the current token
+         has. On 10 Dec the sub goal needed channel:read and the
+         only way to know whether it was present was to re-run
+         the whole OAuth flow and read the confirmation page. */
+      scope: json.scope || null
     };
 
     await this.storage.put("tokens", data);

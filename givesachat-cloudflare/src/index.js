@@ -21,12 +21,14 @@ import {
 import {
   generateAuthorizationUrl,
   exchangeAuthCode,
-  getVeloraAccessToken
+  getVeloraAccessToken,
+  refreshVeloraToken
 } from "./veloraAuth.js";
 import { transformVeloraEvent } from "./veloraTransform.js";
 import { buildRewardPlan, DEFAULT_MAX } from "./rewardPlan.js";
 import {
   VeloraTokenStore,
+  getVeloraTokens,
   putOAuthState,
   takeOAuthState,
   saveRewardSnapshot,
@@ -303,6 +305,68 @@ export default {
   --------------------------------------------------------- */
   async scheduled(event, env, ctx) {
     const channel = env.VELORA_CHANNEL || "GivesAMinute";
+
+    /* ---------------------------------------------------------
+       ⭐ KEEP THE VELORA TOKEN ALIVE.
+
+       The old behaviour was lazy refresh: getVeloraAccessToken
+       renews the token only when something asks for it. That is
+       fine while something asks regularly, and it is exactly
+       what failed — the token lapsed, and because every
+       consumer degrades QUIETLY (the sub goal hides, the bot
+       relay forwards nothing) the first symptom was an empty
+       bar noticed weeks later.
+
+       This tick already runs every two minutes for the live
+       gate, so renewing here costs nothing extra and keeps the
+       token continuously valid for as long as the refresh
+       token lasts.
+
+       ⚠️ ONLY WHEN CLOSE TO EXPIRY. Refreshing on every tick
+       would be 21,600 calls a month to Velora to solve a
+       problem that needs one call an hour. Ten minutes of
+       headroom is five ticks' worth of retries.
+
+       Failure is logged LOUDLY, because a failed refresh means
+       a re-login is needed and nothing else will say so.
+    --------------------------------------------------------- */
+    try {
+      const tokens = await getVeloraTokens(env);
+
+      if (!tokens?.access_token) {
+        console.warn(
+          "[TOKEN] no Velora token stored — the sub goal, bot relay " +
+          "and every token-backed feature are OFF. Re-authorise at /velora/login"
+        );
+      } else {
+        const msLeft = (Number(tokens.expires_at) || 0) - Date.now();
+
+        if (msLeft < 10 * 60 * 1000) {
+          if (!tokens.refresh_token) {
+            console.warn(
+              "[TOKEN] Velora token expiring and there is no refresh " +
+              "token — re-authorise at /velora/login"
+            );
+          } else {
+            const refreshed = await refreshVeloraToken(env);
+
+            if (refreshed) {
+              console.log("[TOKEN] Velora token refreshed with " +
+                `${Math.round(msLeft / 1000)}s to spare`);
+            } else {
+              console.error(
+                "[TOKEN] Velora refresh FAILED — token will lapse and " +
+                "token-backed features will stop silently. " +
+                "Re-authorise at /velora/login"
+              );
+            }
+          }
+        }
+      }
+    } catch (err) {
+      /* Never let token upkeep break the live gate below. */
+      console.error("[TOKEN] health check threw:", err?.message || err);
+    }
 
     let live = null;   // null = unknown, and unknown means leave alone
 
@@ -631,6 +695,90 @@ export default {
 
       const authUrl = generateAuthorizationUrl(env, state);
       return Response.redirect(authUrl, 302);
+    }
+
+    /* ---------------------------------------------------------
+       5b. Velora token health  (/velora/status)
+
+       A Velora token expiring is silent. Nothing breaks loudly:
+       the sub goal bar just hides, the bot relay just stops
+       forwarding, and both look like "no goal set" and "the bot
+       is quiet today". On 10 Dec the token had been dead for an
+       unknown length of time and the first symptom anyone
+       noticed was an empty bar weeks later.
+
+       So this makes token health a thing you can look at.
+
+       ⚠️ METADATA ONLY. The access and refresh tokens are never
+       returned, in whole or in part — a status page that leaks
+       the credential it is reporting on is worse than no status
+       page. Behind the ingest key as well, since even expiry
+       timing is not public business.
+    --------------------------------------------------------- */
+    if (url.pathname === "/velora/status" && request.method === "GET") {
+      const auth = checkKey(request, url, env.INGEST_KEY);
+      if (!auth.ok) return unauthorized();
+
+      const tokens = await getVeloraTokens(env);
+
+      if (!tokens?.access_token) {
+        return json({
+          ok: false,
+          state: "missing",
+          advice: "No token stored. Re-authorise at /velora/login",
+          loginUrl: `${url.origin}/velora/login`
+        }, 200);
+      }
+
+      const now = Date.now();
+      const expiresAt = Number(tokens.expires_at) || 0;
+      const secondsLeft = expiresAt ? Math.round((expiresAt - now) / 1000) : null;
+      const expired = expiresAt ? now >= expiresAt : false;
+
+      const scopes = typeof tokens.scope === "string"
+        ? tokens.scope.split(/[\s,]+/).filter(Boolean)
+        : null;
+
+      /* The scopes this project actually depends on. Listing
+         them by name means a missing one is visible here rather
+         than as a 403 three features away. */
+      const REQUIRED = [
+        "chat:read", "chat:write",
+        "channel:read", "channel:points:read"
+      ];
+
+      const missingScopes = scopes
+        ? REQUIRED.filter((s) => !scopes.includes(s))
+        : null;   // null = unknown, token predates scope recording
+
+      return json({
+        ok: !expired && !!tokens.refresh_token && !missingScopes?.length,
+        state: expired ? "expired" : "valid",
+
+        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        secondsLeft,
+        minutesLeft: secondsLeft === null ? null : Math.round(secondsLeft / 60),
+
+        savedAt: tokens.saved_at ? new Date(tokens.saved_at).toISOString() : null,
+        ageHours: tokens.saved_at
+          ? Math.round((now - tokens.saved_at) / 36e5)
+          : null,
+
+        /* Without this, an expired access token cannot be
+           renewed and only a fresh login will fix it. */
+        canRefresh: !!tokens.refresh_token,
+
+        scopes,
+        missingScopes,
+
+        advice: expired && !tokens.refresh_token
+          ? "Expired and no refresh token. Re-authorise at /velora/login"
+          : missingScopes?.length
+            ? `Token is missing ${missingScopes.join(", ")} — re-authorise at /velora/login`
+            : scopes === null
+              ? "Scopes unknown (token predates scope recording). Re-authorise to record them."
+              : "Healthy"
+      }, 200);
     }
 
     /* ---------------------------------------------------------
