@@ -184,13 +184,13 @@
 
      That is a reading off a picture, so treat it as ±10 and
      nudge this one value if it sits proud of the letter.
-     Measured at 100, moved to 115 by eye on stream.
+     Measured at 100, moved to 125 by eye on stream.
 
      NOTE the GIVERS bar keeps its own hardcoded left: 190px.
      The two bars are deliberately NOT aligned to each other
      any more, so this variable moves the sub goal alone.
   --------------------------------------------------------- */
-  --subgoal-left: 115px;
+  --subgoal-left: 125px;
 
   /* ⭐ 15% smaller, applied to every dimension rather than
      just the width, so the bar shrinks instead of squashing:
@@ -271,15 +271,26 @@
   /* ⭐ IN FRONT OF THE LOGO, unlike the GIVERS bar.
 
      The GIVERS bar is z-index: 1 and deliberately tucks behind
-     the logo artwork. This one must not: it sits in the logo's
-     lower glow, and behind it the bar is half-swallowed.
+     the logo artwork. This one must not: it sits across the
+     logo's lower glow, and behind it the bar is swallowed.
 
-     10 rather than 2, because #header-logo carries both a
-     transform and a filter and each creates its own stacking
-     context — leaving no margin for argument about which
-     paints first. Still far below #current-date's 999999, so
-     the date keeps its place on top. */
-  z-index: 10;
+     ⚠️ IT HAS TO BEAT 999999.
+
+     #header-logo is declared TWICE in this file — the layout
+     rule near the top, and a second rule ~200 lines further
+     down that adds
+
+       position: relative; z-index: 999999;
+
+     to keep it above the viewer box. A first attempt used
+     z-index: 10 on the reasoning that the logo's transform and
+     filter left it at z-index auto. That reasoning was sound
+     and irrelevant: the explicit 999999 beats it outright, and
+     the bar stayed buried.
+
+     So: one above. If anything else in here ever needs to go
+     on top, raise that instead of lowering this. */
+  z-index: 1000000;
 }
 
 /* ⭐ No goal set, or Velora unreachable: show nothing at all.
