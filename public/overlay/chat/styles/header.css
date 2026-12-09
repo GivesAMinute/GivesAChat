@@ -177,6 +177,26 @@
   --subgoal-width: 500px;
   --subgoal-height: 34px;
   --subgoal-gap: 6px;         /* space between the two bars */
+
+  /* ---------------------------------------------------------
+     ⚠️ TEMPORARY — PARKED LOW ON PURPOSE.
+
+     Dropped well clear of the logo and the GIVERS bar so the
+     bar can be SEEN working — is it fetching, does the fill
+     match the real goal, does the text fit — without the
+     artwork sitting on top of it. This is a diagnostic
+     position, not a design one.
+
+     TO PUT IT BACK, replace the line below with:
+
+       --subgoal-top: calc(
+         var(--givers-top) - var(--subgoal-height) - var(--subgoal-gap)
+       );
+
+     which seats it directly above the GIVERS bar and keeps the
+     two tied together, so moving --givers-top moves both.
+  --------------------------------------------------------- */
+  --subgoal-top: 420px;
 }
 
 /* ---------------------------------------------------------
@@ -197,8 +217,9 @@
 #subgoal-box {
   position: absolute;
 
-  /* Derived, so the two bars cannot drift apart. */
-  top: calc(var(--givers-top) - var(--subgoal-height) - var(--subgoal-gap));
+  /* One variable, set in the block above — currently parked
+     low for testing. */
+  top: var(--subgoal-top);
   left: var(--subgoal-left);
 
   width: var(--subgoal-width);
