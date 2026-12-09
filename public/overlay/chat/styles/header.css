@@ -228,7 +228,7 @@
      pixels above it" relationship is not what is wanted any
      more, and a calc that no longer describes the intent is
      worse than a plain number. */
-  --subgoal-top: 117px;
+  --subgoal-top: 120px;
 }
 
 /* ---------------------------------------------------------
@@ -416,15 +416,32 @@
      the end of the fill reads as a defined boundary rather
      than petering out.
 
-     The upward fade is also pulled back from 60% to 45%, so
-     more of the fill is solid colour and less of it is
-     dissolving into the logo. */
+     The upward fade is also pulled back — 60% to 45% to 28%,
+     so more of the fill is solid colour and less of it is
+     dissolving into the logo.
+
+     ⭐ SECOND PASS at "more noticeable". Pure blue on a
+     near-black bar is the hardest colour in the spectrum to
+     see: it is the darkest of the three channels to the human
+     eye, so #0000ee against #000 carries far less apparent
+     contrast than its hex suggests.
+
+     Fighting that with brightness alone would undo "darker",
+     so instead the fill now has a RANGE. It stays deep at the
+     left and climbs to a genuinely light blue at the leading
+     edge, which gives the progress a bright boundary your eye
+     can land on while the body of the bar stays dark. A thin
+     inset highlight along the bottom adds the same without
+     lightening the whole block. */
   background: linear-gradient(
     90deg,
-    #0000b8 0%,
-    #0000d6 70%,
-    #0000ee 100%
+    #0a0ac8 0%,
+    #1c1ce0 60%,
+    #4747ff 100%
   );
+
+  /* Clipped to the fill, so it tracks the progress edge. */
+  box-shadow: inset 0 -6px 10px -5px rgba(120, 120, 255, 0.85);
 
   /* ---------------------------------------------------------
      ⭐ The fill fades out upward too.
@@ -443,8 +460,8 @@
      title that dissolves at the top is unreadable on stream.
      The text sits in a separate layer and stays fully opaque.
   --------------------------------------------------------- */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%);
 
   /* Eases to the new value instead of jumping, so a sub landing
      mid-stream is a visible sweep rather than a blink. */
@@ -455,15 +472,20 @@
   position: absolute;
   inset: 0;
 
-  /* ⭐ The 2px drop inside the bar.
+  /* ⭐ Vertical nudge inside the bar. Dropped 2px, then
+     raised 2px again, so it is back to the flex centring —
+     kept as an explicit 0 because this is the dial to turn,
+     and a value of 0 says so where a missing property would
+     not.
 
      A transform rather than padding so it cannot disturb the
-     flex centring — and deliberately NOT scaleX any more: a
-     160% stretch was tried and looked wrong, and it dragged a
+     centring itself. Deliberately NOT scaleX any more: a 160%
+     stretch was tried and looked wrong, and it dragged a
      62.5%-width-plus-rescale contortion along with it just to
      stop overflow:hidden clipping the stretched title. Gone,
-     along with all of that. */
-  transform: translateY(2px);
+     along with all of that — letter-spacing below does the
+     widening instead. */
+  transform: translateY(0);
 
   display: flex;
   align-items: center;
