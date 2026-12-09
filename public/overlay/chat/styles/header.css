@@ -173,9 +173,34 @@
      this one value moves both bars and keeps the gap. */
   --givers-top: 130px;
 
-  --subgoal-left: 190px;      /* same left edge as the GIVERS bar */
-  --subgoal-width: 500px;
-  --subgoal-height: 34px;
+  /* ---------------------------------------------------------
+     ⭐ Aligned to the "I" in GIVES, not to the GIVERS bar.
+
+     Worked out from the overlay screenshot using the two
+     positions known in header coordinates — the GIVERS bar's
+     left edge at 190 and the sub goal's right edge at 690 —
+     which scale the image at ~1.92 px per header px. The "I"
+     measures out at about 100.
+
+     That is a reading off a picture, so treat it as ±10 and
+     nudge this one value if it sits proud of the letter.
+
+     NOTE the GIVERS bar keeps its own hardcoded left: 190px.
+     The two bars are deliberately NOT aligned to each other
+     any more, so this variable moves the sub goal alone.
+  --------------------------------------------------------- */
+  --subgoal-left: 100px;
+
+  /* ⭐ 15% smaller, applied to every dimension rather than
+     just the width, so the bar shrinks instead of squashing:
+     500 -> 425, 34 -> 29, and the text 18 -> 15 further down.
+
+     Done as explicit values rather than transform: scale(0.85)
+     deliberately — a scaled transform resamples the text and
+     goes soft, and this overlay is captured at 1080p or
+     higher where that shows. */
+  --subgoal-width: 425px;
+  --subgoal-height: 29px;
   --subgoal-gap: 6px;         /* space between the two bars */
 
   /* ---------------------------------------------------------
@@ -293,7 +318,9 @@
   padding: 0 10px;
 
   font-family: sans-serif;
-  font-size: 18px;
+
+  /* 15% down from 18, in step with the box. */
+  font-size: 15px;
   font-weight: 600;
   color: white;
 
