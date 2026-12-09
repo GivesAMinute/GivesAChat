@@ -32,7 +32,9 @@ import {
   saveRewardSnapshot,
   getRewardSnapshot,
   sampleAlert,
-  getAlertSamples
+  getAlertSamples,
+  recordClaim,
+  getClaims
 } from "./veloraTokenStore.js";
 import { sanitizeHtml } from "./sanitizeNodeHTML.js";
 import { subscribeBlazeSession } from "./blazeAuth.js";
@@ -1773,6 +1775,15 @@ export default {
       return json({ ok: true, token: env.STREAMLABS_SOCKET_TOKEN }, 200);
     }
 
+    /* Tonight's 1st / 2nd GIVER (read by the song-request bridge).
+       Public on purpose: it's who claimed a reward on stream - the
+       same names the claim cards show everyone. Read-only. */
+    if (url.pathname === "/api/claims" && request.method === "GET") {
+      return new Response(JSON.stringify(await getClaims(env)), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+      });
+    }
+
     if (url.pathname === "/api/velora/alert-log" && request.method === "GET") {
       const auth = checkKey(request, url, env.OVERLAY_KEY);
       if (!auth.ok) return unauthorized();
@@ -2434,6 +2445,26 @@ export default {
           `viewers=${JSON.stringify(d.viewers)} | raw.raider=` +
           JSON.stringify(veloraEvent?.data?.raider?.displayName ?? null) +
           ` raw.viewerCount=${JSON.stringify(veloraEvent?.data?.viewerCount ?? null)}`
+        );
+      }
+
+      /* ---------------------------------------------------------
+         ⭐ KEEP TONIGHT'S 1st / 2nd GIVER FOR THE SONG GAME.
+
+         The song-request bridge starts later in the stream and
+         gives these two the first requests of the match. It reads
+         them back from /api/claims. Fire-and-forget, like the
+         alert sample: the claim card never waits on this.
+      --------------------------------------------------------- */
+      if (mapped?.data?.alertType === "claim" && mapped.data.place) {
+        ctx.waitUntil(
+          recordClaim(env, {
+            place: mapped.data.place,
+            name: mapped.data.displayName || mapped.data.username || "",
+            username: mapped.data.username || "",
+            userId: veloraEvent?.data?.user?.id || veloraEvent?.data?.userId || "",
+            at: Date.now()
+          })
         );
       }
 

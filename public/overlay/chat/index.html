@@ -17,7 +17,7 @@
 
        v4: compositor date fixes — webfont, left anchor, shadow
        outline. -->
-  <link rel="stylesheet" href="/overlay/chat/styles/header.css?v=5" />
+  <link rel="stylesheet" href="/overlay/chat/styles/header.css?v=6" />
 
   <!-- ⭐ Arimo — for the compositor build's date only.
 
@@ -76,6 +76,31 @@
       <video id="header-logo" autoplay muted loop playsinline>
         <source src="/icons/gam-logo.webm" type="video/webm">
       </video>
+
+      <!-- ⭐ SUB GOAL — Velora's own overlay widget, embedded.
+
+           Velora renders this one itself: a black rounded track
+           with a magenta fill and 28px white text, on a
+           transparent background. We size and place it; we do
+           not restyle it, because it is their page inside an
+           iframe and nothing we write can reach into it.
+
+           It sits directly above the GIVERS bar. Both are
+           positioned from the same block in header.css so the
+           pair can be nudged together — see --subgoal-* there.
+
+           scrolling="no" matters: the widget's document is a
+           full viewport tall (768px) with ~51px of content at
+           the top, so without it OBS can show a scrollbar over
+           the stream. -->
+      <iframe
+        id="subgoal-frame"
+        class="obs-only"
+        src="https://velora.tv/overlay/widget/52aZ-gDrYnvcRtKZdRJ7rREuKzF4ykv9"
+        scrolling="no"
+        frameborder="0"
+        title="Sub goal"
+      ></iframe>
 
       <!-- ⭐ Viewer Box -->
       <div id="viewer-box" class="obs-only">

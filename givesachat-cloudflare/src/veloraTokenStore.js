@@ -138,6 +138,29 @@ export class VeloraTokenStore {
         });
       }
 
+      /* -----------------------------------------------------
+         Tonight's 1st / 2nd GIVER claims, for the song game.
+
+         The song-request bridge on the Mac is only started when
+         the game begins - long after the claims at the top of the
+         stream. So the latest claim of each place is kept here
+         and read back at /api/claims.
+      ----------------------------------------------------- */
+      if (url.pathname.endsWith("/giver-claims/save")) {   // (not ".../put" or ".../get": "/get" above returns the tokens)
+        const c = await request.json();
+        const claims = (await this.storage.get("giver-claims")) || {};
+        if (c && (c.place === "1st" || c.place === "2nd")) {
+          claims[c.place] = c;
+          await this.storage.put("giver-claims", claims);
+        }
+        return new Response("ok");
+      }
+
+      if (url.pathname.endsWith("/giver-claims/list")) {
+        const claims = (await this.storage.get("giver-claims")) || {};
+        return new Response(JSON.stringify(claims), { headers: { "Content-Type": "application/json" } });
+      }
+
       if (url.pathname.endsWith("/alerts/log")) {
         const log = (await this.storage.get("alert-samples")) || [];
         return new Response(JSON.stringify(log), {
@@ -297,6 +320,40 @@ export async function sampleAlert(env, entry) {
     });
   } catch (err) {
     console.warn("[ALERTS] sample failed:", err?.message || err);
+  }
+}
+
+export async function recordClaim(env, claim) {
+  try {
+    const id = env.VeloraTokenStore.idFromName("velora-tokens");
+    await env.VeloraTokenStore.get(id).fetch("https://do/giver-claims/save", { method: "POST", body: JSON.stringify(claim) });
+  } catch (err) {
+    console.warn("[CLAIMS] record failed:", err?.message || err);
+  }
+}
+
+export async function getClaims(env) {
+  try {
+    const id = env.VeloraTokenStore.idFromName("velora-tokens");
+    const res = await env.VeloraTokenStore.get(id).fetch("https://do/giver-claims/list");
+    const raw = await res.json();
+    /* Only these fields ever leave: this answers a public URL. */
+    const out = {};
+    for (const place of ["1st", "2nd"]) {
+      const c = raw && raw[place];
+      if (c && typeof c === "object") {
+        out[place] = {
+          place,
+          name: String(c.name || ""),
+          username: String(c.username || ""),
+          userId: String(c.userId || ""),
+          at: Number(c.at) || 0
+        };
+      }
+    }
+    return out;
+  } catch {
+    return {};
   }
 }
 

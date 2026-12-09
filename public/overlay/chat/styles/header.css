@@ -146,6 +146,70 @@
 /* ---------------------------------------------------------
    ⭐ Viewer Box — transparent, outlined, auto-expanding
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   ⭐ SUB GOAL + GIVERS BAR — placed as a pair.
+
+   The sub goal is Velora's own widget in an iframe, so its
+   look is theirs and only its box is ours. Both elements are
+   driven from the variables below so the pair can be moved
+   together, or the gap between them changed, without hunting
+   through two rules.
+
+   WHAT THE WIDGET ACTUALLY IS, measured rather than guessed:
+   a black rounded track (35px tall, 11.7px radius) inset 8px
+   from the iframe edge, with a magenta fill — rgb(234,51,247),
+   near enough the #ff00ff already used on the GIVERS bar that
+   the two read as a set. Text is 28px/600 white with a shadow.
+   Total content height is ~51px.
+
+   ⚠️ WIDTH IS NOT COSMETIC. The widget is responsive but its
+   TEXT IS NOT: the title and the "1 / 2" count stay at 28px
+   whatever the box does. At the current wording the title
+   measures ~361px and the count ~54px, so below roughly 470px
+   they start to crowd. 500 leaves a little room for a longer
+   goal name. If Benon renames the goal to something much
+   longer, this is the number to raise.
+
+   The 1080-tall header is positioned, so these are absolute
+   offsets inside it — the same frame #current-date uses.
+--------------------------------------------------------- */
+#chat-header {
+  --subgoal-left: 190px;      /* matches the GIVERS bar */
+  --subgoal-width: 500px;
+  --subgoal-height: 51px;     /* the widget's own content height */
+  --subgoal-gap: 4px;         /* space between the two bars */
+
+  /* ⭐ The GIVERS bar was at 127px and drops 3px to make room,
+     as asked. Everything below is derived from it, so changing
+     this one value moves both bars and keeps the gap. */
+  --givers-top: 130px;
+}
+
+#subgoal-frame {
+  position: absolute;
+
+  /* Sits directly above the GIVERS bar. Derived rather than
+     typed, so the two cannot drift apart when either moves. */
+  top: calc(var(--givers-top) - var(--subgoal-height) - var(--subgoal-gap));
+  left: var(--subgoal-left);
+
+  width: var(--subgoal-width);
+  height: var(--subgoal-height);
+
+  border: 0;
+
+  /* The widget's own body is transparent; this stops the
+     iframe itself painting white behind it. */
+  background: transparent;
+
+  /* The header is click-through and so is this. OBS does not
+     care, but the iPad and desktop views do. */
+  pointer-events: none;
+
+  /* Same layer as the GIVERS bar: behind the logo artwork. */
+  z-index: 1;
+}
+
 #viewer-box {
   position: absolute;
 
@@ -155,8 +219,8 @@
      out by the flex row and the border and glow are drawn on this
      element, so the box, its outline, the Beam logo and both text
      spans all travel together. */
-  top: 127px;
-  left: 190px;
+  top: var(--givers-top);
+  left: var(--subgoal-left);
 
   background: transparent;
 
