@@ -401,23 +401,27 @@
   height: 100%;
   width: 0%;
 
+  /* ⭐ Blue fill, pink frame. The frame on ::after stays
+     #ff00ff — only the progress itself changes, so the bar
+     still belongs to the header's neon while the fill reads
+     as its own thing. */
   background: linear-gradient(
     90deg,
-    rgba(255, 0, 255, 0.85),
-    rgba(234, 51, 247, 0.95)
+    rgba(0, 0, 255, 0.90),
+    rgba(0, 0, 255, 1)
   );
 
   /* ---------------------------------------------------------
      ⭐ The fill fades out upward too.
 
-     Without this the progress fill is a solid magenta block
-     with a crisp top edge, which redraws exactly the hard line
-     the missing border was there to avoid — the box would read
+     Without this the progress fill is a solid block with a
+     crisp top edge, which redraws exactly the hard line the
+     missing border was there to avoid — the box would read
      as a rectangle again wherever the fill reaches.
 
      Masked rather than given a transparent gradient background
-     so the horizontal brand gradient above survives: a mask
-     controls alpha independently of colour.
+     so the horizontal gradient above survives: a mask controls
+     alpha independently of colour.
 
      ⚠️ ON THE FILL, NOT THE BOX. Masking #subgoal-box would
      fade its children too, including the text, and a goal
@@ -432,20 +436,48 @@
   transition: width 600ms ease-out;
 }
 
+/* ---------------------------------------------------------
+   ⭐ HORIZONTAL STRETCH — 160%, done so the layout follows.
+
+   There is no reliable way to widen glyphs with a generic
+   sans-serif: font-stretch needs a font that ships condensed
+   and expanded widths, and "sans-serif" does not.
+
+   So the whole text layer is scaled on X. The trick is the
+   WIDTH: a transform does not change layout, so scaling the
+   spans on their own would stretch them straight through
+   their own boxes — and #subgoal-title has overflow:hidden,
+   which would clip the stretched half of the title clean off.
+
+   Instead the layer is laid out at 1/1.6 of the box (62.5%)
+   and then scaled back up to fill it. Layout happens in the
+   narrow box, so space-between, the ellipsis and the clipping
+   all behave; the scale then widens the result. Padding is
+   divided by the same factor so 6.25px renders as 10px.
+--------------------------------------------------------- */
 #subgoal-text {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 62.5%;              /* 100 / 1.6 */
+
+  transform-origin: left center;
+
+  /* ⭐ scaleX widens; translateY is the 2px drop inside the
+     bar. scaleX does not touch Y, so the 2px stays 2px. */
+  transform: scaleX(1.6) translateY(2px);
 
   display: flex;
   align-items: center;
   justify-content: space-between;
 
-  padding: 0 10px;
+  padding: 0 6.25px;         /* 10px once scaled */
 
   font-family: sans-serif;
 
-  /* 15px (15% down from 18) then +2 by eye on stream. */
-  font-size: 17px;
+  /* 15px (15% off 18), +2 by eye, then +1 more. */
+  font-size: 18px;
   font-weight: 600;
   color: white;
 
