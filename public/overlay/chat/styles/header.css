@@ -188,13 +188,13 @@
 
      That is a reading off a picture, so treat it as ±10 and
      nudge this one value if it sits proud of the letter.
-     Measured at 100, moved to 125 by eye on stream.
+     Measured at 100, moved to 130 by eye on stream.
 
      NOTE the GIVERS bar keeps its own hardcoded left: 190px.
      The two bars are deliberately NOT aligned to each other
      any more, so this variable moves the sub goal alone.
   --------------------------------------------------------- */
-  --subgoal-left: 125px;
+  --subgoal-left: 130px;
 
   /* ⭐ 15% smaller, applied to every dimension rather than
      just the width, so the bar shrinks instead of squashing:
@@ -228,7 +228,7 @@
      pixels above it" relationship is not what is wanted any
      more, and a calc that no longer describes the intent is
      worse than a plain number. */
-  --subgoal-top: 115px;
+  --subgoal-top: 117px;
 }
 
 /* ---------------------------------------------------------
@@ -275,14 +275,10 @@
           as the bottom, redrawing the outline the missing
           border had removed.
   --------------------------------------------------------- */
-  border: 2px solid #ff00ff;
-  border-top: 0;
+  /* ⭐ The border and glow live on ::after, not here — see
+     below. This element keeps only the radius, which still
+     shapes the background. */
   border-radius: 0 0 6px 6px;
-
-  /* Y-offset, no top spill. */
-  box-shadow:
-    0 5px 12px rgba(255, 0, 255, 0.55),
-    0 9px 26px rgba(255, 0, 255, 0.30);
 
   /* ⭐ The backdrop fades in from nothing.
 
@@ -298,7 +294,14 @@
     rgba(0, 0, 0, 0.60) 100%
   );
 
-  overflow: hidden;
+  /* ⭐ VISIBLE, not hidden — and that is a change.
+
+     The clipping moved to #subgoal-track, which is the thing
+     that actually needs it (the progress fill). It cannot stay
+     here: a parent with overflow:hidden clips a CHILD's
+     box-shadow, and the glow now belongs to ::after. Leave
+     this hidden and the glow is sliced off at the border. */
+  overflow: visible;
   pointer-events: none;
 
   /* ⭐ IN FRONT OF THE LOGO, unlike the GIVERS bar.
@@ -344,9 +347,54 @@
   display: none !important;
 }
 
+/* ---------------------------------------------------------
+   ⭐ THE BORDER, ON A PSEUDO-ELEMENT SO IT CAN FADE.
+
+   Borders cannot take a gradient, and masking #subgoal-box
+   would fade everything inside it including the text. Drawing
+   the frame on ::after separates the two: the frame fades, the
+   text stays opaque.
+
+   The mask runs the same way as the background and fill
+   ramps, so the left and right uprights dissolve as they rise
+   and there is no longer a pair of magenta ticks marking
+   where the missing top border would have been. All three
+   edges now end in the artwork instead of stopping dead.
+
+   ::after rather than ::before deliberately — it is the last
+   child in paint order, so the frame sits above the progress
+   fill. On ::before the fill would cover it.
+--------------------------------------------------------- */
+#subgoal-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+
+  border: 2px solid #ff00ff;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+
+  /* Y-offset, no top spill. */
+  box-shadow:
+    0 5px 12px rgba(255, 0, 255, 0.55),
+    0 9px 26px rgba(255, 0, 255, 0.30);
+
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 55%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 55%);
+
+  pointer-events: none;
+}
+
 #subgoal-track {
   position: absolute;
   inset: 0;
+
+  /* Clips the progress fill to the rounded bottom corners.
+     This used to be done by overflow:hidden on the parent,
+     which now has to stay visible so ::after's glow is not
+     sliced off. */
+  overflow: hidden;
+  border-radius: 0 0 6px 6px;
 }
 
 #subgoal-fill {
