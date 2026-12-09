@@ -487,25 +487,32 @@
   position: absolute;
   inset: 0;
 
+  /* ⭐ Turned up: 10% -> 26% white, and wider bands.
+
+     At 10% over #2222ee the stripes were there but easy to
+     miss on a bar this short. Opacity does most of the work,
+     but the width matters as much — a thin stripe on a 29px
+     bar reads as texture, a broad one reads as movement. */
   background-image: repeating-linear-gradient(
     115deg,
-    rgba(255, 255, 255, 0.10) 0 10px,
-    rgba(255, 255, 255, 0) 10px 22px
+    rgba(255, 255, 255, 0.26) 0 13px,
+    rgba(255, 255, 255, 0) 13px 26px
   );
 
-  /* Matches the 22px stripe period so the loop is seamless —
-     a mismatch here makes the pattern visibly jump each
-     cycle, which is worse than no animation at all. */
-  background-size: 22px 100%;
+  /* ⚠️ THESE THREE NUMBERS MUST AGREE: the stripe period
+     above, this size, and the keyframe distance below. Any
+     mismatch makes the pattern jump at the loop point, which
+     is more distracting than no animation at all. 26px. */
+  background-size: 26px 100%;
 
-  animation: subgoalStripes 2.6s linear infinite;
+  animation: subgoalStripes 2.2s linear infinite;
 
   pointer-events: none;
 }
 
 @keyframes subgoalStripes {
   from { background-position: 0 0; }
-  to   { background-position: 22px 0; }
+  to   { background-position: 26px 0; }
 }
 
 #subgoal-text {
