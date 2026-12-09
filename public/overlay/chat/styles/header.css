@@ -204,24 +204,23 @@
   --subgoal-gap: 6px;         /* space between the two bars */
 
   /* ---------------------------------------------------------
-     ⚠️ TEMPORARY — PARKED LOW ON PURPOSE.
+     ⭐ Seated in the gap between the logo and the GIVERS bar.
 
-     Dropped well clear of the logo and the GIVERS bar so the
-     bar can be SEEN working — is it fetching, does the fill
-     match the real goal, does the text fit — without the
-     artwork sitting on top of it. This is a diagnostic
-     position, not a design one.
+     DERIVED, not typed: the bar's bottom edge is always
+     --subgoal-gap above the GIVERS bar, whatever either one's
+     height becomes. Change --givers-top and both move
+     together; change --subgoal-height and the gap holds.
 
-     TO PUT IT BACK, replace the line below with:
+     Currently resolves to 130 - 29 - 6 = 95px.
 
-       --subgoal-top: calc(
-         var(--givers-top) - var(--subgoal-height) - var(--subgoal-gap)
-       );
-
-     which seats it directly above the GIVERS bar and keeps the
-     two tied together, so moving --givers-top moves both.
+     This is a tight space — the logo's lower glow reaches down
+     near the GIVERS bar — so if the bar reads as crowded, the
+     dial is --subgoal-gap, and after that --givers-top to push
+     the whole pair down.
   --------------------------------------------------------- */
-  --subgoal-top: 420px;
+  --subgoal-top: calc(
+    var(--givers-top) - var(--subgoal-height) - var(--subgoal-gap)
+  );
 }
 
 /* ---------------------------------------------------------
