@@ -37,7 +37,8 @@ export default {
       "test/razoEmotes.test.mjs",
       "test/veloraSocketTransform.test.mjs",
       "test/claimDetection.test.mjs",
-      "test/platformNormalise.test.mjs"
+      "test/platformNormalise.test.mjs",
+      "test/goalsShape.test.mjs"
     ],
     environment: "node"
   }

@@ -876,52 +876,90 @@ export default {
           return json({ ok: true, raw: redactTokens(data) }, 200);
         }
 
-        /* Velora may return a list, a wrapped list, or one goal.
-           All three are handled rather than assumed. */
-        const list = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.goals)
-            ? data.goals
+        /* ---------------------------------------------------------
+           ⭐ THE REAL SHAPE, captured 10 Dec 2026.
+
+             { goals: [ {
+                 id, kind: "goal", name: "Can we DOUBLE our subs?",
+                 target: 2, periodStartValue: 1, showOnChannel: true,
+                 state: {
+                   goal: { value: 1, target: 2,
+                           progress: 0.5, completed: false },
+                   subathon: null
+                 }
+             } ] }
+
+           ⚠️ THE LIVE VALUE IS NESTED IN state.goal, and the first
+           version of this looked for `current` on the outer object.
+           It found nothing, defaulted to 0, and would have drawn a
+           confident "0 / 2" with an empty fill — a bar that looks
+           like it is working while reporting the wrong number,
+           which is worse than no bar at all.
+
+           ⚠️ `progress` IS A FRACTION (0.5), not a percentage. The
+           old chain had `progress` as a fallback for the CURRENT
+           VALUE, so even when it found something it would have
+           rendered "0.5 / 2".
+        --------------------------------------------------------- */
+        const list = Array.isArray(data?.goals)
+          ? data.goals
+          : Array.isArray(data)
+            ? data
             : Array.isArray(data?.items)
               ? data.items
               : data && typeof data === "object"
                 ? [data]
                 : [];
 
-        /* An ended or inactive goal should not sit on the
-           overlay. Only something explicitly not-inactive counts. */
-        const active = list.find((g) => {
-          if (!g || typeof g !== "object") return false;
-          if (g.isActive === false || g.active === false) return false;
-          if (typeof g.status === "string" &&
-              /ended|complete|inactive|archived/i.test(g.status)) return false;
-          return true;
-        });
+        /* ⭐ kind MATTERS. This endpoint is the channel's whole
+           widget set, not just goals — the payload carries
+           timerMode, showPolls, showPredictions and showGiveaways,
+           so polls, predictions and subathons can appear in this
+           same list. Taking list[0] would eventually put a poll in
+           the sub goal bar. */
+        const goals = list.filter(
+          (g) => g && typeof g === "object" &&
+                 (g.kind === undefined || g.kind === "goal")
+        );
+
+        /* Prefer one still running; fall back to the first so a
+           completed goal still shows rather than vanishing. */
+        const active =
+          goals.find((g) => g?.state?.goal?.completed === false) || goals[0];
 
         if (!active) return json({ ok: true, goal: null }, 200);
 
-        const current = Number(
-          active.current ?? active.currentValue ?? active.progress ??
-          active.count ?? active.amount ?? 0
-        );
+        const g = active.state?.goal || {};
 
-        const target = Number(
-          active.target ?? active.targetValue ?? active.goal ??
-          active.total ?? active.goalAmount ?? 0
-        );
+        const current = Number(g.value ?? active.periodStartValue ?? 0);
+        const target = Number(g.target ?? active.target ?? 0);
 
         const goal = {
-          title:
-            active.title || active.name || active.label ||
-            active.description || "Goal",
+          title: active.name || active.title || "Goal",
           current: Number.isFinite(current) ? current : 0,
           target: Number.isFinite(target) && target > 0 ? target : 0,
-          type: active.type || active.goalType || null
+          completed: g.completed === true
         };
 
-        goal.percent = goal.target > 0
-          ? Math.max(0, Math.min(100, (goal.current / goal.target) * 100))
-          : 0;
+        /* Velora's own fraction when it is there, since it is what
+           their widget draws; the division is the fallback. */
+        const fraction = Number.isFinite(Number(g.progress))
+          ? Number(g.progress)
+          : goal.target > 0
+            ? goal.current / goal.target
+            : 0;
+
+        goal.percent = Math.max(0, Math.min(100, fraction * 100));
+
+        /* ⭐ No target means nothing to draw.
+
+           The single-object fallback above wraps an unexpected
+           body as [data], and a bare {} then passes the kind
+           filter (undefined kind) and yields "Goal 0 / 0".
+           The overlay happens to hide a zero target, but the
+           route should not claim a goal exists when it cannot
+           say what the goal IS. */
+        if (!goal.target) return json({ ok: true, goal: null }, 200);
 
         return new Response(JSON.stringify({ ok: true, goal }), {
           status: 200,
