@@ -218,9 +218,12 @@
      dial is --subgoal-gap, and after that --givers-top to push
      the whole pair down.
   --------------------------------------------------------- */
-  --subgoal-top: calc(
-    var(--givers-top) - var(--subgoal-height) - var(--subgoal-gap)
-  );
+  /* ⭐ +20px, as asked. No longer derived from --givers-top:
+     once the bar overlaps the GIVERS bar's band the "sit N
+     pixels above it" relationship is not what is wanted any
+     more, and a calc that no longer describes the intent is
+     worse than a plain number. */
+  --subgoal-top: 115px;
 }
 
 /* ---------------------------------------------------------
@@ -264,8 +267,18 @@
   overflow: hidden;
   pointer-events: none;
 
-  /* Behind the logo artwork, same as the GIVERS bar. */
-  z-index: 1;
+  /* ⭐ IN FRONT OF THE LOGO, unlike the GIVERS bar.
+
+     The GIVERS bar is z-index: 1 and deliberately tucks behind
+     the logo artwork. This one must not: it sits in the logo's
+     lower glow, and behind it the bar is half-swallowed.
+
+     10 rather than 2, because #header-logo carries both a
+     transform and a filter and each creates its own stacking
+     context — leaving no margin for argument about which
+     paints first. Still far below #current-date's 999999, so
+     the date keeps its place on top. */
+  z-index: 10;
 }
 
 /* ⭐ No goal set, or Velora unreachable: show nothing at all.
