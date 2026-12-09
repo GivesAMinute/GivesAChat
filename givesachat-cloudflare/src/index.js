@@ -813,6 +813,133 @@ export default {
        sounds and makes us immune to them changing that header
        again in either direction.
     --------------------------------------------------------- */
+    /* ---------------------------------------------------------
+       ⭐ SUB GOAL — proxied, because the widget cannot be framed.
+
+       Velora serves its overlay widgets with
+       `frame-ancestors 'self'`, so the obvious approach — drop
+       their widget URL in an iframe in our header — is blocked
+       by the browser and paints a white box over the stream.
+       Tried on 10 Dec 2026; see the note in chat/index.html.
+
+       So we read the goal ourselves and draw our own bar.
+       GET /api/integrations/oauth/goals needs channel:read,
+       which is already in the scope list in veloraAuth.js.
+
+       Proxied rather than called from the overlay because the
+       OAuth token lives here and must never reach a browser.
+    --------------------------------------------------------- */
+    if (url.pathname === "/api/velora/goals" && request.method === "GET") {
+      const auth = checkKey(request, url, env.OVERLAY_KEY);
+
+      if (!auth.ok) {
+        const viewer = checkKey(request, url, env.VIEWER_KEY);
+        if (!viewer.ok || viewer.unconfigured) return unauthorized();
+      }
+
+      try {
+        const token = await getVeloraAccessToken(env);
+        if (!token) {
+          return json({ ok: false, error: "no velora token", goal: null }, 200);
+        }
+
+        const res = await fetch(
+          "https://api.velora.tv/api/integrations/oauth/goals",
+          {
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            signal: AbortSignal.timeout(8000)
+          }
+        );
+
+        if (!res.ok) {
+          return json({ ok: false, error: `velora -> ${res.status}`, goal: null }, 200);
+        }
+
+        const data = await res.json();
+
+        /* ⭐ ?raw=1 returns Velora's payload untouched.
+
+           The response shape is not documented — the endpoint
+           list gives the path and the scope and nothing else —
+           so the field names below are fallback chains rather
+           than knowledge. This switch is how the real shape gets
+           confirmed once, instead of being guessed at twice.
+
+           Redacted on the way out: the goal payload should hold
+           nothing sensitive, but it has not been seen yet, and
+           a live Facebook token was leaked through a diagnostic
+           exactly like this one. */
+        if (url.searchParams.get("raw") === "1") {
+          return json({ ok: true, raw: redactTokens(data) }, 200);
+        }
+
+        /* Velora may return a list, a wrapped list, or one goal.
+           All three are handled rather than assumed. */
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.goals)
+            ? data.goals
+            : Array.isArray(data?.items)
+              ? data.items
+              : data && typeof data === "object"
+                ? [data]
+                : [];
+
+        /* An ended or inactive goal should not sit on the
+           overlay. Only something explicitly not-inactive counts. */
+        const active = list.find((g) => {
+          if (!g || typeof g !== "object") return false;
+          if (g.isActive === false || g.active === false) return false;
+          if (typeof g.status === "string" &&
+              /ended|complete|inactive|archived/i.test(g.status)) return false;
+          return true;
+        });
+
+        if (!active) return json({ ok: true, goal: null }, 200);
+
+        const current = Number(
+          active.current ?? active.currentValue ?? active.progress ??
+          active.count ?? active.amount ?? 0
+        );
+
+        const target = Number(
+          active.target ?? active.targetValue ?? active.goal ??
+          active.total ?? active.goalAmount ?? 0
+        );
+
+        const goal = {
+          title:
+            active.title || active.name || active.label ||
+            active.description || "Goal",
+          current: Number.isFinite(current) ? current : 0,
+          target: Number.isFinite(target) && target > 0 ? target : 0,
+          type: active.type || active.goalType || null
+        };
+
+        goal.percent = goal.target > 0
+          ? Math.max(0, Math.min(100, (goal.current / goal.target) * 100))
+          : 0;
+
+        return new Response(JSON.stringify({ ok: true, goal }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            /* Short: a goal moves when someone subscribes, and
+               a stale bar on stream is the thing to avoid. Long
+               enough that several open overlays polling at 30s
+               do not each hit Velora. */
+            "Cache-Control": "public, max-age=15"
+          }
+        });
+      } catch (err) {
+        console.error("[GOALS] fetch failed:", err?.message || err);
+        return json({ ok: false, error: "fetch failed", goal: null }, 200);
+      }
+    }
+
     if (url.pathname === "/api/velora/reward-sounds" && request.method === "GET") {
       const auth = checkKey(request, url, env.OVERLAY_KEY);
 

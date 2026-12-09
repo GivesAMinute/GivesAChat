@@ -147,67 +147,144 @@
    ⭐ Viewer Box — transparent, outlined, auto-expanding
 --------------------------------------------------------- */
 /* ---------------------------------------------------------
-   ⭐ SUB GOAL + GIVERS BAR — placed as a pair.
+   ⭐ GIVERS BAR position.
 
-   The sub goal is Velora's own widget in an iframe, so its
-   look is theirs and only its box is ours. Both elements are
-   driven from the variables below so the pair can be moved
-   together, or the gap between them changed, without hunting
-   through two rules.
+   Kept as a variable because the sub goal bar, when it lands,
+   sits directly above this and should be derived from it
+   rather than typed separately — that way the pair move
+   together and cannot drift apart.
 
-   WHAT THE WIDGET ACTUALLY IS, measured rather than guessed:
-   a black rounded track (35px tall, 11.7px radius) inset 8px
-   from the iframe edge, with a magenta fill — rgb(234,51,247),
-   near enough the #ff00ff already used on the GIVERS bar that
-   the two read as a set. Text is 28px/600 white with a shadow.
-   Total content height is ~51px.
+   Back at 127px: the 3px drop was to make room for the sub
+   goal widget, and that widget cannot be embedded (Velora
+   sends frame-ancestors 'self'). Restored until the sub goal
+   arrives by a route that works.
 
-   ⚠️ WIDTH IS NOT COSMETIC. The widget is responsive but its
-   TEXT IS NOT: the title and the "1 / 2" count stay at 28px
-   whatever the box does. At the current wording the title
-   measures ~361px and the count ~54px, so below roughly 470px
-   they start to crowd. 500 leaves a little room for a longer
-   goal name. If Benon renames the goal to something much
-   longer, this is the number to raise.
-
-   The 1080-tall header is positioned, so these are absolute
-   offsets inside it — the same frame #current-date uses.
+   MEASUREMENTS OF THE VELORA WIDGET, taken from the live page
+   so they do not need taking again: black rounded track 35px
+   tall with an 11.7px radius, inset 8px from the frame edge,
+   magenta fill rgb(234,51,247), white text at 28px/600 with a
+   shadow, ~51px total height. The text does NOT scale with
+   the box — title ~361px, count ~54px — so anything under
+   about 470px wide crowds.
 --------------------------------------------------------- */
 #chat-header {
-  --subgoal-left: 190px;      /* matches the GIVERS bar */
-  --subgoal-width: 500px;
-  --subgoal-height: 51px;     /* the widget's own content height */
-  --subgoal-gap: 4px;         /* space between the two bars */
-
-  /* ⭐ The GIVERS bar was at 127px and drops 3px to make room,
-     as asked. Everything below is derived from it, so changing
+  /* ⭐ Dropped 3px from 127 to make room for the sub goal,
+     as asked. Everything else is derived from this, so moving
      this one value moves both bars and keeps the gap. */
   --givers-top: 130px;
+
+  --subgoal-left: 190px;      /* same left edge as the GIVERS bar */
+  --subgoal-width: 500px;
+  --subgoal-height: 34px;
+  --subgoal-gap: 6px;         /* space between the two bars */
 }
 
-#subgoal-frame {
+/* ---------------------------------------------------------
+   ⭐ SUB GOAL BAR
+
+   Ours, not Velora's — their widget cannot be framed, so this
+   is drawn from the API instead. See modules/subGoal.js.
+
+   Built to sit with the GIVERS bar rather than beside it: same
+   left edge, same 2px magenta border, same three-layer glow.
+   Velora's own widget happens to use rgb(234,51,247), near
+   enough #ff00ff that keeping our colour loses nothing.
+
+   Text sits ON the track rather than inside a taller box, so
+   the whole thing is 34px instead of the widget's 51 — the
+   header is crowded and the logo sits directly above.
+--------------------------------------------------------- */
+#subgoal-box {
   position: absolute;
 
-  /* Sits directly above the GIVERS bar. Derived rather than
-     typed, so the two cannot drift apart when either moves. */
+  /* Derived, so the two bars cannot drift apart. */
   top: calc(var(--givers-top) - var(--subgoal-height) - var(--subgoal-gap));
   left: var(--subgoal-left);
 
   width: var(--subgoal-width);
   height: var(--subgoal-height);
 
-  border: 0;
+  border: 2px solid #ff00ff;
+  border-radius: 4px;
 
-  /* The widget's own body is transparent; this stops the
-     iframe itself painting white behind it. */
-  background: transparent;
+  box-shadow:
+    0 0 10px rgba(255, 0, 255, 0.9),
+    0 0 22px rgba(255, 0, 255, 0.55),
+    0 0 40px rgba(255, 0, 255, 0.35);
 
-  /* The header is click-through and so is this. OBS does not
-     care, but the iPad and desktop views do. */
+  /* The track needs something to read against; the GIVERS bar
+     gets away with transparent because it is only text. */
+  background: rgba(0, 0, 0, 0.55);
+
+  overflow: hidden;
   pointer-events: none;
 
-  /* Same layer as the GIVERS bar: behind the logo artwork. */
+  /* Behind the logo artwork, same as the GIVERS bar. */
   z-index: 1;
+}
+
+/* ⭐ No goal set, or Velora unreachable: show nothing at all.
+
+   An empty track on stream reads as broken, and the streamer
+   cannot tell "no goal" from "request failed" by looking. */
+#subgoal-box.subgoal-hidden {
+  display: none;
+}
+
+#subgoal-track {
+  position: absolute;
+  inset: 0;
+}
+
+#subgoal-fill {
+  height: 100%;
+  width: 0%;
+
+  background: linear-gradient(
+    90deg,
+    rgba(255, 0, 255, 0.85),
+    rgba(234, 51, 247, 0.95)
+  );
+
+  /* Eases to the new value instead of jumping, so a sub landing
+     mid-stream is a visible sweep rather than a blink. */
+  transition: width 600ms ease-out;
+}
+
+#subgoal-text {
+  position: absolute;
+  inset: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 10px;
+
+  font-family: sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: white;
+
+  /* ---------------------------------------------------------
+     Same treatment as #viewer-label: the bar sits over live
+     video and a white-on-magenta fill can land on anything.
+  --------------------------------------------------------- */
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+/* A long goal name must not shove the count off the end. */
+#subgoal-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: 10px;
+}
+
+#subgoal-count {
+  flex: none;
 }
 
 #viewer-box {
@@ -220,7 +297,7 @@
      element, so the box, its outline, the Beam logo and both text
      spans all travel together. */
   top: var(--givers-top);
-  left: var(--subgoal-left);
+  left: 190px;
 
   background: transparent;
 

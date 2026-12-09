@@ -17,7 +17,7 @@
 
        v4: compositor date fixes — webfont, left anchor, shadow
        outline. -->
-  <link rel="stylesheet" href="/overlay/chat/styles/header.css?v=6" />
+  <link rel="stylesheet" href="/overlay/chat/styles/header.css?v=7" />
 
   <!-- ⭐ Arimo — for the compositor build's date only.
 
@@ -77,30 +77,34 @@
         <source src="/icons/gam-logo.webm" type="video/webm">
       </video>
 
-      <!-- ⭐ SUB GOAL — Velora's own overlay widget, embedded.
+      <!-- ⭐ SUB GOAL — NOT embeddable. Do not re-add as an iframe.
 
-           Velora renders this one itself: a black rounded track
-           with a magenta fill and 28px white text, on a
-           transparent background. We size and place it; we do
-           not restyle it, because it is their page inside an
-           iframe and nothing we write can reach into it.
+           Velora serves its overlay widgets with
 
-           It sits directly above the GIVERS bar. Both are
-           positioned from the same block in header.css so the
-           pair can be nudged together — see --subgoal-* there.
+             content-security-policy: … frame-ancestors 'self' …
 
-           scrolling="no" matters: the widget's document is a
-           full viewport tall (768px) with ~51px of content at
-           the top, so without it OBS can show a scrollbar over
-           the stream. -->
-      <iframe
-        id="subgoal-frame"
-        class="obs-only"
-        src="https://velora.tv/overlay/widget/52aZ-gDrYnvcRtKZdRJ7rREuKzF4ykv9"
-        scrolling="no"
-        frameborder="0"
-        title="Sub goal"
-      ></iframe>
+           so only velora.tv may frame them. From our origin the
+           browser blocks the embed and paints a blank WHITE
+           BOX over the stream — which is exactly what happened
+           when this was tried on 10 Dec 2026.
+
+           That is Velora's server policy and no attribute,
+           sandbox flag or CSS on our side changes it.
+
+           So the bar below is OURS, fed by the worker from
+           /api/integrations/oauth/goals. See modules/subGoal.js.
+
+           Starts hidden: an empty track reads as broken, and
+           the class comes off only once a real goal arrives. -->
+      <div id="subgoal-box" class="obs-only subgoal-hidden">
+        <div id="subgoal-track">
+          <div id="subgoal-fill"></div>
+        </div>
+        <div id="subgoal-text">
+          <span id="subgoal-title"></span>
+          <span id="subgoal-count"></span>
+        </div>
+      </div>
 
       <!-- ⭐ Viewer Box -->
       <div id="viewer-box" class="obs-only">

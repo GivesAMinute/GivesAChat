@@ -1,6 +1,7 @@
 // public/overlay/chat/modules/header.js
 
 import { fetchViewerCount } from "./viewerCount.js";
+import { setupSubGoal } from "./subGoal.js";
 
 /* ---------------------------------------------------------
    Viewer count refresh
@@ -20,4 +21,10 @@ export function setupHeader() {
   fetchViewerCount();
 
   setInterval(fetchViewerCount, VIEWER_POLL_MS);
+
+  /* The sub goal keeps its own cadence — see subGoal.js. It
+     starts hidden and only appears if Velora reports an active
+     goal, so a channel with none set looks exactly as it did
+     before this existed. */
+  setupSubGoal();
 }
