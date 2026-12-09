@@ -168,10 +168,14 @@
    about 470px wide crowds.
 --------------------------------------------------------- */
 #chat-header {
-  /* ⭐ Dropped 3px from 127 to make room for the sub goal,
-     as asked. Everything else is derived from this, so moving
-     this one value moves both bars and keeps the gap. */
-  --givers-top: 130px;
+  /* ⭐ The GIVERS bar alone. 127 originally, 130 to make room
+     for the sub goal, then 135 by eye on stream.
+
+     ⚠️ This NO LONGER moves the sub goal with it. The two were
+     briefly tied together by a calc, but the sub goal ended up
+     overlapping this bar's band on purpose, so --subgoal-top
+     is now its own value. Moving this moves one bar. */
+  --givers-top: 135px;
 
   /* ---------------------------------------------------------
      ⭐ Aligned to the "I" in GIVES, not to the GIVERS bar.
@@ -343,8 +347,8 @@
 
   font-family: sans-serif;
 
-  /* 15% down from 18, in step with the box. */
-  font-size: 15px;
+  /* 15px (15% down from 18) then +2 by eye on stream. */
+  font-size: 17px;
   font-weight: 600;
   color: white;
 
