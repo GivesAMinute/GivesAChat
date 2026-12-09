@@ -404,11 +404,26 @@
   /* ⭐ Blue fill, pink frame. The frame on ::after stays
      #ff00ff — only the progress itself changes, so the bar
      still belongs to the header's neon while the fill reads
-     as its own thing. */
+     as its own thing.
+
+     DARKER AND MORE PRESENT, which pull in opposite
+     directions on a near-black bar: a darker blue alone just
+     sinks into the track. So the depth comes from the colour
+     (#0000b8 up to #0000ee, a deeper blue than the first
+     #0000ff) and the presence comes from two other things —
+     full opacity, where it used to sit at 0.90 and let the
+     black panel show through, and a brighter leading edge so
+     the end of the fill reads as a defined boundary rather
+     than petering out.
+
+     The upward fade is also pulled back from 60% to 45%, so
+     more of the fill is solid colour and less of it is
+     dissolving into the logo. */
   background: linear-gradient(
     90deg,
-    rgba(0, 0, 255, 0.90),
-    rgba(0, 0, 255, 1)
+    #0000b8 0%,
+    #0000d6 70%,
+    #0000ee 100%
   );
 
   /* ---------------------------------------------------------
@@ -428,51 +443,33 @@
      title that dissolves at the top is unreadable on stream.
      The text sits in a separate layer and stays fully opaque.
   --------------------------------------------------------- */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 60%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 60%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
 
   /* Eases to the new value instead of jumping, so a sub landing
      mid-stream is a visible sweep rather than a blink. */
   transition: width 600ms ease-out;
 }
 
-/* ---------------------------------------------------------
-   ⭐ HORIZONTAL STRETCH — 160%, done so the layout follows.
-
-   There is no reliable way to widen glyphs with a generic
-   sans-serif: font-stretch needs a font that ships condensed
-   and expanded widths, and "sans-serif" does not.
-
-   So the whole text layer is scaled on X. The trick is the
-   WIDTH: a transform does not change layout, so scaling the
-   spans on their own would stretch them straight through
-   their own boxes — and #subgoal-title has overflow:hidden,
-   which would clip the stretched half of the title clean off.
-
-   Instead the layer is laid out at 1/1.6 of the box (62.5%)
-   and then scaled back up to fill it. Layout happens in the
-   narrow box, so space-between, the ellipsis and the clipping
-   all behave; the scale then widens the result. Padding is
-   divided by the same factor so 6.25px renders as 10px.
---------------------------------------------------------- */
 #subgoal-text {
   position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 62.5%;              /* 100 / 1.6 */
+  inset: 0;
 
-  transform-origin: left center;
+  /* ⭐ The 2px drop inside the bar.
 
-  /* ⭐ scaleX widens; translateY is the 2px drop inside the
-     bar. scaleX does not touch Y, so the 2px stays 2px. */
-  transform: scaleX(1.6) translateY(2px);
+     A transform rather than padding so it cannot disturb the
+     flex centring — and deliberately NOT scaleX any more: a
+     160% stretch was tried and looked wrong, and it dragged a
+     62.5%-width-plus-rescale contortion along with it just to
+     stop overflow:hidden clipping the stretched title. Gone,
+     along with all of that. */
+  transform: translateY(2px);
 
   display: flex;
   align-items: center;
   justify-content: space-between;
 
-  padding: 0 6.25px;         /* 10px once scaled */
+  padding: 0 10px;
 
   font-family: sans-serif;
 
@@ -480,6 +477,11 @@
   font-size: 18px;
   font-weight: 600;
   color: white;
+
+  /* ⭐ A little air between the letters instead of stretching
+     them. This widens the text without distorting the glyphs,
+     which is what the scaleX was really reaching for. */
+  letter-spacing: 1px;
 
   /* ---------------------------------------------------------
      Same treatment as #viewer-label: the bar sits over live
