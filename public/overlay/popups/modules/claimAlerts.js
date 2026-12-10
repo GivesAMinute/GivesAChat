@@ -478,16 +478,31 @@ export function renderClaimAlert(data) {
        through a 43-second clip. */
     const ms = (MILESTONE_CARD_SECONDS[claim.place] || 20) * 1000;
 
-    /* ⭐ 2.6x the fireworks for a century.
+    /* ---------------------------------------------------------
+       ⭐ TWO DIALS, and the second one is what actually keeps
+          the show alive for the whole clip.
 
-       The ordinary rate is about one rocket a second with a
-       modest shell, which is right for a 22-second claim and
-       looks sparse stretched across 43. This shortens the gap
-       between launches and widens each burst — see
-       fireworkBoost in celebrations.js. Only confetti has
-       rockets, so 2nd place takes the plain balloon path. */
-    if (claim.effect === "confetti") runConfetti(ms, { fireworks: 2.6 });
-    else runBalloons(ms);
+       fireworks: 2.6  — shorter gaps between launches, wider
+         and faster bursts, more confetti. Only confetti has
+         rockets, so 2nd place takes the plain balloon path.
+
+       respawn: 0.9  — how far through the run new pieces keep
+         arriving. The default 0.45 is tuned for a 22-second
+         claim; on the 43-second milestone it meant nothing new
+         spawned after about 20 seconds and the sky was bare
+         while the music still had half to go. It gates rockets
+         too, so the fireworks stopped dead at the same point.
+         0.9 keeps it filling nearly to the end and leaves a
+         short taper rather than an abrupt cut.
+
+       Both are passed to balloons as well: the 2nd-place clip
+       is 16s and ran into the same emptying problem, just less
+       visibly.
+    --------------------------------------------------------- */
+    const effectOpts = { fireworks: 2.6, respawn: 0.9 };
+
+    if (claim.effect === "confetti") runConfetti(ms, effectOpts);
+    else runBalloons(ms, effectOpts);
 
     return true;
   }

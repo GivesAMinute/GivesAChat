@@ -428,10 +428,16 @@ function drawBalloon(p, dt, elapsed, mayRespawn) {
 /* ---------------------------------------------------------
    Loop
 --------------------------------------------------------- */
-function start(kind, durationMs, buildParticles) {
-  /* Default every run; runConfetti raises it again afterwards
-     when a milestone asked for more. */
-  fireworkBoost = 1;
+function start(kind, durationMs, buildParticles, opts = {}) {
+  /* ⭐ Options are read HERE, not set by the caller afterwards.
+
+     respawnUntil is computed below from durationMs, so a value
+     assigned after start() returns would arrive too late to
+     affect it. Taking opts as a parameter keeps both dials in
+     one place and resets them on every run, so a milestone can
+     never leak its settings into the next ordinary claim. */
+  fireworkBoost = Number(opts.fireworks) > 0 ? Number(opts.fireworks) : 1;
+
   // A second claim mid-effect replaces the first rather than
   // stacking two animation loops.
   if (rafId) teardown();
@@ -444,7 +450,28 @@ function start(kind, durationMs, buildParticles) {
 
   const now0 = performance.now();
   stopAt = now0 + durationMs;
-  respawnUntil = now0 + durationMs * RESPAWN_FRACTION;
+  /* ---------------------------------------------------------
+     ⭐ HOW LONG NEW PIECES KEEP ARRIVING.
+
+     0.45 by default: the sky stops being refilled under half
+     way and the rest of the run is the thinning-out, which is
+     the part worth watching on a 22-second claim.
+
+     On the 43-second milestone that was plainly wrong — and
+     it governs ROCKETS as well as confetti, since mayRespawn
+     gates both. Nothing new launched after about 20 seconds
+     and the show was over while the music still had half to
+     run. A milestone passes a much higher fraction so the sky
+     keeps filling nearly to the end.
+
+     Capped below 1 so there is always some taper; cutting from
+     a full sky to nothing is worse than a short fade.
+  --------------------------------------------------------- */
+  const frac = Number(opts.respawn) > 0
+    ? Math.min(0.95, Number(opts.respawn))
+    : RESPAWN_FRACTION;
+
+  respawnUntil = now0 + durationMs * frac;
   nextLaunchAt = now0 + 250;
 
   let last = now0;
@@ -498,23 +525,27 @@ function start(kind, durationMs, buildParticles) {
 }
 
 export function runConfetti(durationMs = 22000, opts = {}) {
-  /* Set BEFORE start(), which resets it to 1 first. */
   const boost = Number(opts.fireworks) > 0 ? Number(opts.fireworks) : 1;
 
-  start("confetti", durationMs, () =>
-    Array.from({ length: Math.round(150 * Math.min(boost, 2)) }, (_, i) =>
-      makeConfetti(i > 40)
-    )
+  start(
+    "confetti",
+    durationMs,
+    () =>
+      Array.from({ length: Math.round(150 * Math.min(boost, 2)) }, (_, i) =>
+        makeConfetti(i > 40)
+      ),
+    opts
   );
-
-  fireworkBoost = boost;
 }
 
-export function runBalloons(durationMs = 22000) {
+export function runBalloons(durationMs = 22000, opts = {}) {
   /* Fewer than before on purpose. The ask was to see individual
      balloons, and thirty-four at once was a wall of them. */
-  start("balloons", durationMs, () =>
-    Array.from({ length: 22 }, (_, i) => makeBalloon(i > 5))
+  start(
+    "balloons",
+    durationMs,
+    () => Array.from({ length: 22 }, (_, i) => makeBalloon(i > 5)),
+    opts
   );
 }
 
