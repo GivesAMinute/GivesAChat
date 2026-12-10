@@ -472,6 +472,19 @@ function start(kind, durationMs, buildParticles, opts = {}) {
     : RESPAWN_FRACTION;
 
   respawnUntil = now0 + durationMs * frac;
+
+  /* ---------------------------------------------------------
+     One line, so "did that change anything?" is answerable
+     rather than argued about. Prints the three numbers that
+     decide how long the show looks alive — if a milestone is
+     not reporting 2.6 and a spawn cutoff near the end, the new
+     code is not what is running.
+  --------------------------------------------------------- */
+  console.log(
+    `[Celebrate] ${kind} ${(durationMs / 1000).toFixed(1)}s | ` +
+    `spawning until ${((durationMs * frac) / 1000).toFixed(1)}s ` +
+    `(respawn ${frac}) | fireworks x${fireworkBoost}`
+  );
   nextLaunchAt = now0 + 250;
 
   let last = now0;
