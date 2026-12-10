@@ -723,11 +723,33 @@
 /* Count */
 #viewer-count {
   font-family: sans-serif;
-  font-size: 18px;
+
+  /* ---------------------------------------------------------
+     ⭐ SIZED BY EYE, NOT BY MEASUREMENT — deliberately.
+
+     The brief was "as large as the uppercase G in GIVERS", and
+     measured, it already WAS. These fonts use lining figures,
+     whose height is the cap height: at a shared 18px the digit
+     stands ~12.8px and the G ~12.9px. Matching the numbers
+     would have meant changing nothing.
+
+     A lone numeral with space around it reads smaller than the
+     same height of letter inside a word, so the fix is optical
+     rather than geometric. 20px puts the digit at ~14.2px,
+     about 10% over the G, which is roughly what it takes for
+     the two to look equal.
+
+     Kept separate from #viewer-label's 18px on purpose. They
+     were one size for a long time; they are not any more, and
+     changing the label will not move this.
+  --------------------------------------------------------- */
+  font-size: 20px;
   font-weight: 700;
   color: white;
 
-  /* ⭐ Same alignment */
+  /* ⭐ Same alignment. 32px regardless of font-size, so the
+     larger digit still centres on the Beam logo and the
+     label's baseline instead of pushing the row taller. */
   line-height: 32px;
 
   /* Same outline as the label above — see the note there.
