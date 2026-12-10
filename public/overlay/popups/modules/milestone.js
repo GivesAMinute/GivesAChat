@@ -36,6 +36,82 @@ const SOUNDS = {
    failure than one that ends early. */
 const HARD_CAP_MS = 70000;
 
+/* ---------------------------------------------------------
+   ⭐ FIREWORK SOUNDS — 1st place only.
+
+   The fireworks themselves already existed: runConfetti()
+   launches rockets behind the confetti, so the 1st-place
+   celebration has always had them visually. What it never had
+   was any sound for them, which is why they read as silent
+   decoration.
+
+   These are scattered at random intervals through the clip
+   rather than played on a fixed beat — real fireworks are
+   irregular, and anything metronomic sounds like a loop.
+
+   ⚠️ THEY SIT UNDER THE MUSIC. The 1st-place clip is the main
+   event; these are texture. At full volume they fight it, so
+   they are deliberately quiet and slightly randomised in
+   level, which also stops repeated plays of the same file
+   sounding identical.
+
+   ⚠️ SYNTHESISED, not recorded — generated with ffmpeg from
+   filtered noise. They are stand-ins: drop real recordings in
+   at the same paths and nothing here needs to change.
+--------------------------------------------------------- */
+const FIREWORK_SOUNDS = [
+  "/sounds/fw-boom1.mp3",
+  "/sounds/fw-boom2.mp3",
+  "/sounds/fw-crackle.mp3",
+  "/sounds/fw-whistle.mp3"
+];
+
+const FIREWORK_VOLUME = 0.32;
+
+/* Leaves the opening of the clip clear so the music lands
+   first, and stops short of the end so nothing is cut off
+   mid-bang when the takeover tears down. */
+const FIREWORK_START_MS = 2200;
+const FIREWORK_END_PAD_MS = 2500;
+const FIREWORK_GAP_MS = [900, 2600];
+
+function scheduleFireworks(totalMs) {
+  const until = totalMs - FIREWORK_END_PAD_MS;
+  let at = FIREWORK_START_MS;
+  let count = 0;
+
+  while (at < until && count < 40) {
+    const delay = at;
+
+    activeTimers.push(setTimeout(() => {
+      const url =
+        FIREWORK_SOUNDS[Math.floor(Math.random() * FIREWORK_SOUNDS.length)];
+
+      try {
+        const fx = new Audio(url);
+
+        /* ±25% so repeats of the same file do not sound like
+           the same event twice. */
+        fx.volume = Math.max(
+          0,
+          Math.min(1, FIREWORK_VOLUME * (0.75 + Math.random() * 0.5))
+        );
+
+        /* Silently ignored: a missing firework is a missing
+           texture, not a broken celebration, and the main clip
+           already reports its own failures. */
+        fx.play().catch(() => {});
+      } catch { /* same reasoning */ }
+    }, delay));
+
+    at += FIREWORK_GAP_MS[0] +
+          Math.random() * (FIREWORK_GAP_MS[1] - FIREWORK_GAP_MS[0]);
+    count++;
+  }
+
+  console.log(`[Milestone] ${count} firework sounds scheduled`);
+}
+
 /* How many numerals get scattered. Enough to read as "all over
    the screen", few enough that the card stays legible through
    them. */
@@ -172,6 +248,12 @@ export function runMilestone(number, place) {
 
       /* +400ms so the numerals do not vanish on the last beat. */
       activeTimers.push(setTimeout(hideMilestone, ms + 400));
+
+      /* ⭐ Scheduled from the REAL length, which is why it
+         happens here and not at call time: the two clips are
+         43s and 16s, so a fixed schedule would either run dry
+         through most of the first or overrun the second. */
+      if (place === "1st") scheduleFireworks(ms);
     });
 
     audio.play().catch((err) => {

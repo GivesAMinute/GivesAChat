@@ -195,10 +195,19 @@ export function buildClaimText(data, place, milestone = false) {
      once-every-hundred event is worth its own sentence, and
      the template has no way to know it is special.
   --------------------------------------------------------- */
+  /* ⚠️ The wording below says what the number MEANS.
+
+     The first version read "just hit 200 2nd claims!", which
+     was wrong twice over. It jams two numbers together — "200
+     2nd" — and it describes the count as if it were the place,
+     so a 2nd-place milestone looked like it was announcing
+     200th place. What actually happened is that someone got
+     2nd to the stream for the 200th time, and the card has to
+     say that plainly. */
   if (milestone && placeWord) {
     return {
-      line1: `🏆 ${values.user} just hit ${n} ${placeWord} claims! 🏆`,
-      line2: `${n} times ${placeWord} to the stream — what a legend!`
+      line1: `🏆 MILESTONE — ${n} TIMES! 🏆`,
+      line2: `${values.user} has been ${placeWord} to the stream ${n} times!`
     };
   }
 
