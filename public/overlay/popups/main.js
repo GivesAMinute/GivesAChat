@@ -80,6 +80,52 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ---------------------------------------------------------
+     ⭐ MILESTONE PREVIEW — ?milestone=200&place=2nd
+
+     Same rule as ?celebrate= above: query string only, never a
+     socket message, so nothing on the wire can start a
+     43-second takeover on a live overlay.
+
+     ⚠️ FIRES ON CLICK, NOT ON LOAD, and that is the point.
+
+     A browser blocks audio until the page has been interacted
+     with, so firing this automatically would show the numerals
+     in silence and look like the sound was broken — when the
+     clip is the one thing hardest to verify any other way. One
+     click gives the page activation and everything plays.
+
+     OBS has no such restriction; this preview is for checking
+     it in a normal browser tab.
+  --------------------------------------------------------- */
+  const milestoneParam = new URLSearchParams(location.search).get("milestone");
+
+  if (milestoneParam) {
+    import("/overlay/popups/modules/claimAlerts.js").then((m) => {
+      const place =
+        new URLSearchParams(location.search).get("place") === "2nd"
+          ? "2nd"
+          : "1st";
+
+      const times = Number(milestoneParam) || 100;
+
+      const fire = () => {
+        console.log(`[Popups] preview: milestone ${times} ${place}`);
+        m.previewMilestone(times, place);
+      };
+
+      /* Repeatable without reloading. */
+      window.gacMilestone = (n = times, p = place) => m.previewMilestone(n, p);
+
+      console.log(
+        `[Popups] milestone preview armed — CLICK ANYWHERE to fire ` +
+        `${times} ${place}. Re-run with gacMilestone(100,"1st").`
+      );
+
+      document.addEventListener("click", fire);
+    });
+  }
+
+  /* ---------------------------------------------------------
      ⭐ Brave/iOS Fix — Delay WebSocket startup
      Prevents Brave stalls and iOS reload loops.
   --------------------------------------------------------- */

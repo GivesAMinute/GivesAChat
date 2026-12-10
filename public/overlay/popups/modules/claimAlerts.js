@@ -348,6 +348,49 @@ function claimAvatar(data) {
    Sound and celebration are ours; lifetime and fade are the
    renderer's.
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   ⭐ PREVIEW — the whole century celebration, on demand.
+
+   A real 100th claim cannot be summoned, and lowering
+   MILESTONE_EVERY to test would change the live trigger and
+   risk being left that way. This fakes a payload instead and
+   sends it through renderClaimAlert, so what you see is the
+   real path: the enlarged card, the milestone wording, the
+   clip, the scattered numerals and the effect.
+
+   ⚠️ Reached only from the query string, never from a socket
+   message — the same rule the ?celebrate= preview follows, so
+   nothing on the wire can start a 43-second takeover on a live
+   overlay.
+--------------------------------------------------------- */
+const PREVIEW_REWARD_IDS = {
+  "1st": "58dd6d31-8df9-43a5-8f45-7015be44eaa2",
+  "2nd": "f49bd3f1-ae87-4359-b15b-7c28857d036f"
+};
+
+export function previewMilestone(times = 100, place = "1st") {
+  const p = place === "2nd" ? "2nd" : "1st";
+
+  return renderClaimAlert({
+    rewardId: PREVIEW_REWARD_IDS[p],
+    displayName: "net-TV",
+    username: "net-TV",
+
+    /* Where the real count lives — see the note in
+       veloraTransform.js. */
+    counts: { lifetime: Number(times) || 100 },
+    builtInType: p === "1st" ? "first" : "second",
+
+    /* Velora's own templates, unsubstituted, exactly as they
+       arrive. Line 1 gets overridden by the milestone wording;
+       including it proves that override actually happens. */
+    cardDesign: {
+      textLine1: { content: "{username} was the 1st GIVER to this stream!" },
+      textLine2: { content: "This is their {times} time claiming {place}!" }
+    }
+  });
+}
+
 export function renderClaimAlert(data) {
   const claim = identifyClaim(data);
   if (!claim) return false;
