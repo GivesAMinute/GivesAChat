@@ -112,26 +112,89 @@
 /* ---------------------------------------------------------
    ⭐ Date text styling
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   ⭐ MADE TO BELONG TO THE LOGO.
+
+   Clean white 24px sans sitting beside a distressed, scratched,
+   chromatically-fringed wordmark reads as a caption someone
+   dropped on afterwards — which is exactly what it looked like.
+   Three borrowed treatments tie it in, each matching something
+   the logo already does:
+
+     faded     the logo is run at brightness(0.9); the date now
+               sits slightly off-white and under full opacity
+               instead of pure #fff
+     rough     the logo has visible RGB fringing from its
+               oversharpening, so the date gets the same thing
+               deliberately — a magenta and a cyan ghost either
+               side of the glyphs
+     jerky     the motion was two smooth ease-in-out loops. The
+               same keyframes on steps() timing jump between
+               positions instead of gliding, which reads as an
+               unstable composite rather than a float
+
+   None of it touches legibility: the black stroke and drop
+   shadow underneath are unchanged, and the fringe sits at low
+   alpha behind the fill.
+--------------------------------------------------------- */
 #date-output {
   font-family: sans-serif;
   font-size: 24px;
   font-weight: 440;
-  color: white;
+
+  /* Off-white, not white — the first step to not looking
+     pasted on. */
+  color: #ece9f2;
+  opacity: 0.88;
 
   /* Same outline treatment as the viewer box — a soft shadow
      alone was not enough against a bright sky. */
   -webkit-text-stroke: 1.2px rgba(0, 0, 0, 0.92);
   paint-order: stroke fill;
+
+  /* ⭐ Dark layers FIRST so they stay nearest the glyph; the
+     colour ghosts sit behind them. Reverse the order and the
+     fringe draws over the outline and the date turns muddy. */
   text-shadow:
     0 2px 5px rgba(0, 0, 0, 0.85),
-    0 0 2px rgba(0, 0, 0, 0.9);
+    0 0 2px rgba(0, 0, 0, 0.9),
+    1.5px 0 0 rgba(255, 0, 255, 0.38),
+    -1.5px 0 0 rgba(0, 225, 255, 0.26);
 
-  /* ⭐ Combined animations (OBS/desktop only) */
+  /* Matches the logo's own contrast(1.75)/saturate(1.2)
+     treatment, at a fraction of the strength. */
+  filter: contrast(1.12) saturate(1.08);
+
+  /* ⭐ Same keyframes, stepped. steps() is the whole trick:
+     the element lands on a handful of discrete positions per
+     cycle instead of easing between them. */
+  /* ⚠️ floatTilt used to be listed here and is defined
+     NOWHERE — not in this file, not anywhere in public/. It
+     has been a dead name the whole time, so jiggleMotion was
+     always the only motion. Dropped rather than left to look
+     like it does something. */
   animation:
-    floatTilt 3s ease-in-out infinite,
-    jiggleMotion 2.1s ease-in-out infinite;
+    jiggleMotion 2.1s steps(6, end) infinite,
+    dateFlicker 5.3s steps(1, end) infinite;
 
   display: inline-block;
+}
+
+/* ---------------------------------------------------------
+   An occasional dip, not a strobe.
+
+   steps(1, end) holds each value until the next keyframe, so
+   this snaps between levels rather than fading — a bad
+   composite, not a pulse. The quiet stretch from 0 to 90% is
+   most of the loop: it should catch the eye once in a while,
+   never rhythmically.
+--------------------------------------------------------- */
+@keyframes dateFlicker {
+  0%, 90% { opacity: 0.88; }
+  91%     { opacity: 0.62; }
+  93%     { opacity: 0.92; }
+  95%     { opacity: 0.72; }
+  97%     { opacity: 0.88; }
 }
 
 /* ---------------------------------------------------------
@@ -779,6 +842,27 @@ html.opacity-none #current-date {
 
 html.opacity-none #date-output {
   font-family: "Arimo", Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif;
+
+  /* ---------------------------------------------------------
+     ⭐ THE ROUGH TREATMENT STOPS HERE.
+
+     This build exists so the date MEASURES the same as it does
+     in OBS. The faded colour, the chromatic fringe, the
+     contrast filter and especially the opacity flicker all
+     change what a capture of this sees, and a flicker in
+     particular would make the same frame look different
+     depending on when it was grabbed.
+
+     The two original motion loops are kept exactly as they
+     were, on their original easing — this rule is about not
+     inheriting the NEW treatment, not about changing what was
+     already here.
+  --------------------------------------------------------- */
+  color: white;
+  opacity: 1;
+  filter: none;
+  /* floatTilt dropped here too — same dead name. */
+  animation: jiggleMotion 2.1s ease-in-out infinite;
 
   /* Pinned to 400. The base rule asks for 440, which Helvetica
      has no cut for and quietly renders as 400 — but Arimo is a
