@@ -312,6 +312,12 @@ function renderVeloraAlertCardNow(alert) {
     const wrapper = document.createElement("div");
     wrapper.className = "velora-card-popup velora-claim-popup";
 
+    /* ⭐ Set only on a century claim — see claimAlerts.js. The
+       class scales the card up and gives it its own entrance;
+       nothing here needs to know what "milestone" means, which
+       keeps the milestone rules in one file. */
+    if (alert.extraClass) wrapper.classList.add(alert.extraClass);
+
     const bubble = buildClaimCard(alert);
     wrapper.appendChild(bubble);
 

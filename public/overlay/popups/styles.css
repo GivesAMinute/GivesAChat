@@ -498,3 +498,127 @@ body {
   0%   { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
+
+/* ---------------------------------------------------------
+   ⭐ CENTURY MILESTONE TAKEOVER — 100th / 200th / 300th claim
+
+   Fires only on exact multiples of 100; see modules/milestone.js.
+   Everything here is additive, so an ordinary claim renders
+   exactly as it did before this existed.
+--------------------------------------------------------- */
+#milestone-layer {
+  position: fixed;
+  inset: 0;
+
+  /* ⚠️ Above everything, including the alert card, but CLICK
+     THROUGH. The popups overlay is a browser source; a layer
+     that swallowed pointer events would make the page
+     uninteractable if it ever got stuck. */
+  z-index: 2147483000;
+  pointer-events: none;
+
+  overflow: hidden;
+}
+
+.milestone-numeral {
+  position: absolute;
+
+  font-family: Impact, "Haettenschweiler", "Arial Black", sans-serif;
+  font-weight: 900;
+  letter-spacing: 2px;
+  line-height: 1;
+
+  /* Set per-numeral in JS: left, top, font-size, --rot, and the
+     animation delay/duration, so they never pulse in unison. */
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+  transform-origin: center;
+
+  white-space: nowrap;
+  user-select: none;
+
+  animation-name: milestonePop;
+  animation-timing-function: cubic-bezier(.2, .8, .3, 1);
+  animation-iteration-count: infinite;
+
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------
+   1st place — gold. Matches the confetti, which already uses
+   Velora's #e2af00 and #dcaf20.
+--------------------------------------------------------- */
+.milestone-first .milestone-numeral {
+  color: #ffd84d;
+  text-shadow:
+    0 0 18px rgba(255, 196, 0, 0.95),
+    0 0 46px rgba(255, 160, 0, 0.65),
+    0 6px 0 rgba(120, 70, 0, 0.55),
+    0 3px 14px rgba(0, 0, 0, 0.8);
+  -webkit-text-stroke: 3px rgba(90, 55, 0, 0.9);
+  paint-order: stroke fill;
+}
+
+/* 2nd place — the magenta the balloons and header already use. */
+.milestone-second .milestone-numeral {
+  color: #ff7ad9;
+  text-shadow:
+    0 0 18px rgba(255, 0, 255, 0.95),
+    0 0 46px rgba(220, 0, 200, 0.6),
+    0 6px 0 rgba(90, 0, 80, 0.55),
+    0 3px 14px rgba(0, 0, 0, 0.8);
+  -webkit-text-stroke: 3px rgba(80, 0, 70, 0.9);
+  paint-order: stroke fill;
+}
+
+/* ---------------------------------------------------------
+   Each numeral swells in, holds, and falls away. Because the
+   delays and durations are randomised per element, the screen
+   keeps churning for as long as the audio runs rather than
+   blinking all at once.
+--------------------------------------------------------- */
+@keyframes milestonePop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(0.3);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1.12);
+  }
+  30% {
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1.45);
+  }
+}
+
+/* ---------------------------------------------------------
+   ⭐ THE CARD, ENLARGED.
+
+   The class goes on the alert card for a milestone only. Scaled
+   from the centre rather than restyled property by property, so
+   it keeps every bit of Velora's card design — colours, fonts,
+   border — just bigger.
+
+   z-index keeps it above the numerals: the card carries the
+   name and the count, and the numerals are decoration.
+--------------------------------------------------------- */
+.milestone-card {
+  transform: scale(1.5);
+  transform-origin: center center;
+  position: relative;
+  z-index: 2147483001;
+  animation: milestoneCardIn 700ms cubic-bezier(.17, .89, .32, 1.28) both;
+}
+
+@keyframes milestoneCardIn {
+  0%   { transform: scale(0.4); opacity: 0; }
+  70%  { transform: scale(1.62); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 1; }
+}

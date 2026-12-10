@@ -3,6 +3,7 @@
 import sharedPopups from "/overlay/shared/_sharedPopups.js";
 import { renderVeloraAlertCard } from "./veloraRendererPopups.js";
 import { runConfetti, runBalloons } from "./celebrations.js";
+import { isMilestone, runMilestone } from "./milestone.js";
 import {
   veloraCardValues,
   renderVeloraTemplate
@@ -93,6 +94,22 @@ function placeFromCard(data) {
 const EFFECT_DURATION_MS = 22000;
 const CARD_FALLBACK_MS = 10000;
 
+/* ---------------------------------------------------------
+   How long a MILESTONE card and its effect stay up, in
+   seconds — matched to the two audio clips, measured rather
+   than estimated:
+
+     1st  43.2s
+     2nd  15.9s
+
+   Rounded up slightly so the visuals outlast the last beat
+   instead of cutting it off. The scattered numerals have
+   their own, more accurate stop: they end on the audio's
+   `ended` event. These values exist because the card renderer
+   wants a number up front.
+--------------------------------------------------------- */
+const MILESTONE_CARD_SECONDS = { "1st": 44, "2nd": 17 };
+
 export function identifyClaim(data) {
   if (!data) return null;
 
@@ -129,7 +146,7 @@ export function isClaimRedemption(data) {
    after we asked. Substitution follows their documented rules
    and lives in the shared module.
 --------------------------------------------------------- */
-export function buildClaimText(data, place) {
+export function buildClaimText(data, place, milestone = false) {
   const design = data.cardDesign || {};
 
   /* Our own reward-id match is passed as the fallback only.
@@ -163,6 +180,27 @@ export function buildClaimText(data, place) {
   const times = Number(values.times);
   const n = Number.isFinite(times) && times >= 1 ? times : 1;
   const placeWord = values.place || place;
+
+  /* ---------------------------------------------------------
+     ⭐ MILESTONE WORDING.
+
+     On the 100th, 200th, 300th the ordinary "has been 1st 200
+     times!" undersells it — it reads the same as 199 did. Both
+     lines change so the card says plainly that a milestone has
+     been hit, and the number is repeated in words the viewer
+     can act on rather than just counted.
+
+     Line 1 overrides the creator's template here, which it
+     does NOT do for an ordinary claim. That is deliberate: a
+     once-every-hundred event is worth its own sentence, and
+     the template has no way to know it is special.
+  --------------------------------------------------------- */
+  if (milestone && placeWord) {
+    return {
+      line1: `🏆 ${values.user} just hit ${n} ${placeWord} claims! 🏆`,
+      line2: `${n} times ${placeWord} to the stream — what a legend!`
+    };
+  }
 
   const line2 = placeWord
     ? `${values.user} has been ${placeWord} ${n} time${n === 1 ? "" : "s"}!`
@@ -314,7 +352,23 @@ export function renderClaimAlert(data) {
   const claim = identifyClaim(data);
   if (!claim) return false;
 
-  const { line1, line2 } = buildClaimText(data, claim.place);
+  /* ---------------------------------------------------------
+     ⭐ IS THIS THE 100th, 200th, 300th?
+
+     Read from the same place buildClaimText reads it, so the
+     number on the card and the number that triggers the
+     takeover can never disagree.
+
+     ⚠️ A MISSING COUNT IS NOT A MILESTONE. Velora documents an
+     absent counts.lifetime as meaning 1, and buildClaimText
+     renders 1 accordingly — but isMilestone() is given the raw
+     value, not that fallback, so "we don't know" can never be
+     mistaken for a hundredth claim.
+  --------------------------------------------------------- */
+  const rawTimes = veloraCardValues(data, { place: claim.place }).times;
+  const milestone = isMilestone(rawTimes);
+
+  const { line1, line2 } = buildClaimText(data, claim.place, milestone);
 
   sharedPopups.wake();
   sharedPopups.markPopupEvent();
@@ -339,8 +393,35 @@ export function renderClaimAlert(data) {
     // Setting this too would play it twice.
     customSoundUrl: null,
 
-    duration: Number(data.alertDuration) || CARD_FALLBACK_MS / 1000
+    /* A milestone card stays up for the whole clip. 43s for
+       1st, 16s for 2nd — read off the files, not guessed. */
+    duration: milestone
+      ? MILESTONE_CARD_SECONDS[claim.place] || 20
+      : Number(data.alertDuration) || CARD_FALLBACK_MS / 1000,
+
+    /* Picked up by the renderer and put on the card element.
+       Scaling is done in CSS so Velora's own card design — its
+       colours, fonts and border — survives intact. */
+    extraClass: milestone ? "milestone-card" : null
   });
+
+  if (milestone) {
+    /* ⭐ The milestone clip REPLACES the reward's own sound.
+
+       playClaimSound() would start Velora's configured alert
+       sound at the same moment, and two pieces of audio over
+       one celebration is worse than either alone. */
+    runMilestone(Number(rawTimes), claim.place);
+
+    /* The effect runs as long as the audio does, instead of
+       the usual 22s, so the screen does not go quiet halfway
+       through a 43-second clip. */
+    const ms = (MILESTONE_CARD_SECONDS[claim.place] || 20) * 1000;
+    if (claim.effect === "confetti") runConfetti(ms);
+    else runBalloons(ms);
+
+    return true;
+  }
 
   playClaimSound(data);
 

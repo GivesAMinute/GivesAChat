@@ -38,7 +38,8 @@ export default {
       "test/veloraSocketTransform.test.mjs",
       "test/claimDetection.test.mjs",
       "test/platformNormalise.test.mjs",
-      "test/goalsShape.test.mjs"
+      "test/goalsShape.test.mjs",
+      "test/milestone.test.mjs"
     ],
     environment: "node"
   }
