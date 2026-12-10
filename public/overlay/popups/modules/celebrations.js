@@ -189,6 +189,22 @@ const FIREWORK_COLORS = [
 
 const SPARK_GRAVITY = 260;   // px/s², gentler than real so bursts hang
 
+/* ---------------------------------------------------------
+   ⭐ FIREWORK INTENSITY — 1 for an ordinary claim.
+
+   The century milestone runs the same confetti routine for 43
+   seconds instead of 22, and at the ordinary rate the sky
+   looked almost empty across that stretch: roughly one rocket
+   a second, each a single modest shell. Set above 1 it
+   shortens the gap between launches and widens each burst, so
+   the same code carries a much bigger show without a second
+   renderer.
+
+   Reset by start(), so it can never leak from a milestone
+   into the next ordinary claim.
+--------------------------------------------------------- */
+let fireworkBoost = 1;
+
 function launchRocket() {
   return {
     x: rand(240, STAGE_W - 240),
@@ -202,8 +218,10 @@ function launchRocket() {
 }
 
 function burst(rocket) {
-  const count = Math.round(rand(46, 78));
-  const speed = rand(150, 320);
+  /* Capped: past roughly 160 sparks a shell stops reading as a
+     firework and starts looking like a smear. */
+  const count = Math.min(170, Math.round(rand(46, 78) * fireworkBoost));
+  const speed = rand(150, 320) * (fireworkBoost > 1 ? 1.25 : 1);
 
   for (let i = 0; i < count; i++) {
     /* Slight speed jitter per spark, so the shell is a soft
@@ -411,6 +429,9 @@ function drawBalloon(p, dt, elapsed, mayRespawn) {
    Loop
 --------------------------------------------------------- */
 function start(kind, durationMs, buildParticles) {
+  /* Default every run; runConfetti raises it again afterwards
+     when a milestone asked for more. */
+  fireworkBoost = 1;
   // A second claim mid-effect replaces the first rather than
   // stacking two animation loops.
   if (rafId) teardown();
@@ -447,7 +468,7 @@ function start(kind, durationMs, buildParticles) {
       /* ⭐ Fireworks first — painter's order IS the layering. */
       if (now >= nextLaunchAt && mayRespawn) {
         rockets.push(launchRocket());
-        nextLaunchAt = now + rand(520, 1150);
+        nextLaunchAt = now + rand(520, 1150) / fireworkBoost;
       }
 
       ctx.globalAlpha = fade;
@@ -476,10 +497,17 @@ function start(kind, durationMs, buildParticles) {
   rafId = requestAnimationFrame(frame);
 }
 
-export function runConfetti(durationMs = 22000) {
+export function runConfetti(durationMs = 22000, opts = {}) {
+  /* Set BEFORE start(), which resets it to 1 first. */
+  const boost = Number(opts.fireworks) > 0 ? Number(opts.fireworks) : 1;
+
   start("confetti", durationMs, () =>
-    Array.from({ length: 150 }, (_, i) => makeConfetti(i > 40))
+    Array.from({ length: Math.round(150 * Math.min(boost, 2)) }, (_, i) =>
+      makeConfetti(i > 40)
+    )
   );
+
+  fireworkBoost = boost;
 }
 
 export function runBalloons(durationMs = 22000) {

@@ -380,6 +380,14 @@ const PREVIEW_REWARD_IDS = {
 export function previewMilestone(times = 100, place = "1st") {
   const p = place === "2nd" ? "2nd" : "1st";
 
+  /* ⭐ Always 100, whatever is asked for.
+
+     The milestone fires at exactly 100 and nowhere else, so a
+     preview that rendered 200 would be showing something that
+     can never occur — which is how "there is no 200" came to
+     be on screen in the first place. */
+  times = 100;
+
   return renderClaimAlert({
     rewardId: PREVIEW_REWARD_IDS[p],
     displayName: "net-TV",
@@ -469,7 +477,16 @@ export function renderClaimAlert(data) {
        the usual 22s, so the screen does not go quiet halfway
        through a 43-second clip. */
     const ms = (MILESTONE_CARD_SECONDS[claim.place] || 20) * 1000;
-    if (claim.effect === "confetti") runConfetti(ms);
+
+    /* ⭐ 2.6x the fireworks for a century.
+
+       The ordinary rate is about one rocket a second with a
+       modest shell, which is right for a 22-second claim and
+       looks sparse stretched across 43. This shortens the gap
+       between launches and widens each burst — see
+       fireworkBoost in celebrations.js. Only confetti has
+       rockets, so 2nd place takes the plain balloon path. */
+    if (claim.effect === "confetti") runConfetti(ms, { fireworks: 2.6 });
     else runBalloons(ms);
 
     return true;

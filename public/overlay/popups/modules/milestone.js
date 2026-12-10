@@ -18,7 +18,20 @@
    arrives.
 --------------------------------------------------------- */
 
-const MILESTONE_EVERY = 100;
+/* ---------------------------------------------------------
+   ⭐ EXACTLY 100, ONCE EVER — not every hundredth.
+
+   The brief began as "100, 200, 300 etc", and the code did
+   that. But the audio Benon recorded SAYS "100 times", so at
+   the 200th the clip would contradict the card announcing it.
+   Confirmed with him on 10 Dec: the reward is for reaching
+   100, and there is no 200.
+
+   An equality check rather than a modulo, so this cannot
+   quietly start firing again at 200 if someone later reaches
+   for the old behaviour.
+--------------------------------------------------------- */
+const MILESTONE_AT = 100;
 
 const SOUNDS = {
   /* Under /sounds/ rather than /overlay/sounds/ deliberately:
@@ -41,75 +54,72 @@ const HARD_CAP_MS = 70000;
 
    The fireworks themselves already existed: runConfetti()
    launches rockets behind the confetti, so the 1st-place
-   celebration has always had them visually. What it never had
-   was any sound for them, which is why they read as silent
-   decoration.
+   celebration always had them visually. What it never had was
+   sound, which is why they read as silent decoration.
 
-   These are scattered at random intervals through the clip
-   rather than played on a fixed beat — real fireworks are
-   irregular, and anything metronomic sounds like a loop.
+   ⚠️ THESE ARE BEDS, NOT ONE-SHOTS, and that decides the whole
+   approach. The three recordings run 37.4s, 15.2s and 6.0s —
+   they are continuous firework ambience, each already full of
+   its own bangs. An earlier version fired a sound every one to
+   two seconds, which is right for short one-shot samples and
+   would turn these into overlapping mush.
+
+   So the long one plays once underneath as a bed for almost
+   the whole clip, and the two shorter ones are layered over it
+   at a few points for lift. Spacing is set so no file ever
+   overlaps ITSELF.
 
    ⚠️ THEY SIT UNDER THE MUSIC. The 1st-place clip is the main
-   event; these are texture. At full volume they fight it, so
-   they are deliberately quiet and slightly randomised in
-   level, which also stops repeated plays of the same file
-   sounding identical.
-
-   ⚠️ SYNTHESISED, not recorded — generated with ffmpeg from
-   filtered noise. They are stand-ins: drop real recordings in
-   at the same paths and nothing here needs to change.
+   event; this is texture. Levels are deliberately low.
 --------------------------------------------------------- */
-const FIREWORK_SOUNDS = [
-  "/sounds/fw-boom1.mp3",
-  "/sounds/fw-boom2.mp3",
-  "/sounds/fw-crackle.mp3",
-  "/sounds/fw-whistle.mp3"
+const FIREWORK_BED = { url: "/sounds/fireworks-bed.mp3", volume: 0.30 };
+
+/* at: ms into the clip. Each entry is spaced further apart
+   than the file is long, so nothing doubles over itself. */
+const FIREWORK_LAYERS = [
+  { url: "/sounds/fireworks-whistle.mp3", at: 3200, volume: 0.34 },
+  { url: "/sounds/fireworks-burst.mp3", at: 20500, volume: 0.42 },
+  { url: "/sounds/fireworks-burst.mp3", at: 31000, volume: 0.38 }
 ];
 
-const FIREWORK_VOLUME = 0.32;
+function playFx(url, volume) {
+  try {
+    const fx = new Audio(url);
 
-/* Leaves the opening of the clip clear so the music lands
-   first, and stops short of the end so nothing is cut off
-   mid-bang when the takeover tears down. */
-const FIREWORK_START_MS = 2200;
-const FIREWORK_END_PAD_MS = 2500;
-const FIREWORK_GAP_MS = [900, 2600];
+    /* ±15%, so a repeat of the same file is not identical. */
+    fx.volume = Math.max(
+      0,
+      Math.min(1, volume * (0.85 + Math.random() * 0.3))
+    );
+
+    /* Silently ignored: a missing firework is missing texture,
+       not a broken celebration, and the main clip already
+       reports its own failures. */
+    fx.play().catch(() => {});
+
+    activeFx.push(fx);
+  } catch { /* same reasoning */ }
+}
 
 function scheduleFireworks(totalMs) {
-  const until = totalMs - FIREWORK_END_PAD_MS;
-  let at = FIREWORK_START_MS;
-  let count = 0;
+  /* The bed starts almost immediately — it is the ambience the
+     rest sits inside, so a late start leaves the opening dry. */
+  activeTimers.push(setTimeout(() => playFx(FIREWORK_BED.url, FIREWORK_BED.volume), 600));
 
-  while (at < until && count < 40) {
-    const delay = at;
+  let scheduled = 1;
 
-    activeTimers.push(setTimeout(() => {
-      const url =
-        FIREWORK_SOUNDS[Math.floor(Math.random() * FIREWORK_SOUNDS.length)];
+  for (const layer of FIREWORK_LAYERS) {
+    /* Nothing is started so late it would be cut off mid-bang
+       when the takeover tears down. */
+    if (layer.at > totalMs - 3000) continue;
 
-      try {
-        const fx = new Audio(url);
-
-        /* ±25% so repeats of the same file do not sound like
-           the same event twice. */
-        fx.volume = Math.max(
-          0,
-          Math.min(1, FIREWORK_VOLUME * (0.75 + Math.random() * 0.5))
-        );
-
-        /* Silently ignored: a missing firework is a missing
-           texture, not a broken celebration, and the main clip
-           already reports its own failures. */
-        fx.play().catch(() => {});
-      } catch { /* same reasoning */ }
-    }, delay));
-
-    at += FIREWORK_GAP_MS[0] +
-          Math.random() * (FIREWORK_GAP_MS[1] - FIREWORK_GAP_MS[0]);
-    count++;
+    activeTimers.push(
+      setTimeout(() => playFx(layer.url, layer.volume), layer.at)
+    );
+    scheduled++;
   }
 
-  console.log(`[Milestone] ${count} firework sounds scheduled`);
+  console.log(`[Milestone] ${scheduled} firework layers scheduled`);
 }
 
 /* How many numerals get scattered. Enough to read as "all over
@@ -119,6 +129,12 @@ const NUMERAL_COUNT = 18;
 
 let activeTimers = [];
 let activeAudio = null;
+
+/* Every firework sound currently playing. Tracked because the
+   bed runs 37 seconds: if the takeover ends early — a second
+   milestone, or the hard cap — an untracked bed would carry on
+   banging over a silent stream. */
+let activeFx = [];
 
 /* ---------------------------------------------------------
    ⭐ IS THIS A MILESTONE?
@@ -130,7 +146,7 @@ let activeAudio = null;
 --------------------------------------------------------- */
 export function isMilestone(times) {
   const n = Number(times);
-  return Number.isFinite(n) && n >= MILESTONE_EVERY && n % MILESTONE_EVERY === 0;
+  return Number.isFinite(n) && n === MILESTONE_AT;
 }
 
 function clearAll() {
@@ -151,6 +167,14 @@ function hideMilestone() {
     } catch { /* already gone */ }
     activeAudio = null;
   }
+
+  for (const fx of activeFx) {
+    try {
+      fx.pause();
+      fx.currentTime = 0;
+    } catch { /* already gone */ }
+  }
+  activeFx = [];
 }
 
 /* ---------------------------------------------------------
@@ -202,8 +226,30 @@ export function runMilestone(number, place) {
 
   const sound = SOUNDS[place] || SOUNDS["1st"];
 
+  /* ---------------------------------------------------------
+     ⚠️ INSIDE #overlay-root, NOT <body>. This is the whole
+     reason the card kept ending up behind the numerals.
+
+     scaleOverlay() sets transform: scale() on #overlay-root,
+     and a transform CREATES A STACKING CONTEXT. Everything
+     inside it — the celebration canvas at z-index 5, the card
+     at 999998 — is sealed into that context, which itself sits
+     at z-index auto (effectively 0) in the root context.
+
+     So a layer appended to <body> paints above the ENTIRE
+     overlay at any positive z-index, card included, and no
+     number on either element can change that. Two attempts
+     were spent raising the card and then lowering the layer;
+     both were arguing inside the wrong context.
+
+     Appended here, the layer competes with the canvas and the
+     card on equal terms — and gets scaled with the stage for
+     free, so it sizes against 1920x1080 rather than the
+     viewport.
+  --------------------------------------------------------- */
   const layer = buildLayer(number, place);
-  document.body.appendChild(layer);
+  const host = document.getElementById("overlay-root") || document.body;
+  host.appendChild(layer);
 
   console.log(`[Milestone] ${number} ${place} — takeover started`);
 

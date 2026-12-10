@@ -507,7 +507,10 @@ body {
    exactly as it did before this existed.
 --------------------------------------------------------- */
 #milestone-layer {
-  position: fixed;
+  /* absolute, not fixed: this now lives inside #overlay-root,
+     which is the 1920x1080 stage. See the note in
+     modules/milestone.js for why that placement matters. */
+  position: absolute;
   inset: 0;
 
   /* ---------------------------------------------------------
@@ -523,20 +526,21 @@ body {
      999999 globally no matter what it asks for, so the card
      could never climb past this layer.
 
-     Nothing inside a stacking context can escape it. So the
-     fix is to put this layer UNDER 999999 rather than to raise
-     the card:
+     Nothing inside a stacking context can escape it, and
+     #overlay-root is itself one (scaleOverlay transforms it),
+     so this layer must live INSIDE that root to compete with
+     the card at all. Once it does, the order is simply:
 
-       2–5      the celebration canvases (confetti, fireworks)
-       900      this layer
-       999998+  the cards
+       5        the celebration canvas (confetti, fireworks)
+       10       this layer
+       999998   #velora-popup, which holds the card
 
      Still click-through: the popups overlay is a browser
      source, and a full-screen layer that swallowed pointer
      events would make the page uninteractable if it ever got
      stuck.
   --------------------------------------------------------- */
-  z-index: 900;
+  z-index: 10;
   pointer-events: none;
 
   overflow: hidden;

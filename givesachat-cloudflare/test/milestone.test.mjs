@@ -17,20 +17,32 @@ import { isMilestone } from "../../public/overlay/popups/modules/milestone.js";
 --------------------------------------------------------- */
 
 describe("isMilestone", () => {
-  it("fires on exact multiples of 100", () => {
-    for (const n of [100, 200, 300, 1000, 12300]) {
-      expect(isMilestone(n)).toBe(true);
-    }
+  it("fires on 100", () => {
+    expect(isMilestone(100)).toBe(true);
   });
 
-  it("does not fire on the numbers either side", () => {
-    for (const n of [99, 101, 199, 201, 299, 301]) {
+  /* ⭐ NOT EVERY HUNDREDTH — 100 and nothing else.
+
+     The original brief was "100, 200, 300 etc", but the clip
+     Benon recorded says "100 times", so at the 200th the audio
+     would contradict the card announcing it. Confirmed with
+     him on 10 Dec: the reward is for reaching 100 and there is
+     no 200.
+
+     This is the test that stops the old modulo behaviour
+     creeping back. */
+  it("does NOT fire on later hundreds", () => {
+    for (const n of [200, 300, 1000, 12300]) {
       expect(isMilestone(n)).toBe(false);
     }
   });
 
-  /* ⭐ ZERO IS NOT A MILESTONE, and 0 % 100 === 0, so this
-     needs the explicit >= 100 guard to be correct. */
+  it("does not fire on the numbers either side", () => {
+    for (const n of [99, 101, 199, 201]) {
+      expect(isMilestone(n)).toBe(false);
+    }
+  });
+
   it("does not fire on zero", () => {
     expect(isMilestone(0)).toBe(false);
   });
@@ -52,7 +64,7 @@ describe("isMilestone", () => {
     expect(isMilestone("150")).toBe(false);
   });
 
-  it("does not fire on a non-integer near a multiple", () => {
+  it("does not fire on a non-integer near 100", () => {
     expect(isMilestone(100.5)).toBe(false);
     expect(isMilestone(99.999)).toBe(false);
   });
