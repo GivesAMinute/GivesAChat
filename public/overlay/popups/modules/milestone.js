@@ -1,5 +1,7 @@
 // public/overlay/popups/modules/milestone.js
 
+import sharedPopups from "/overlay/shared/_sharedPopups.js";
+
 /* ---------------------------------------------------------
    ⭐ CENTURY CLAIMS — 100th, 200th, 300th 1st-or-2nd.
 
@@ -32,6 +34,28 @@
    for the old behaviour.
 --------------------------------------------------------- */
 const MILESTONE_AT = 100;
+
+/* ---------------------------------------------------------
+   ⭐ THE OVERLAY PUTS ITSELF TO SLEEP AFTER 15 SECONDS.
+
+   sharedPopups.wake() sets #overlay-root to opacity 1 and
+   schedules it back to 0 fifteen seconds later. That is right
+   for an ordinary claim, whose card lives about ten.
+
+   It is why the century celebration appeared to stop early.
+   Nothing stopped: at 29 seconds in, the canvas still had
+   5,500 lit pixels and all eighteen numerals were in the DOM —
+   measured, not assumed — while the screen was blank, because
+   the whole overlay had faded out at 15s and everything after
+   that was drawn invisibly.
+
+   Three rounds went into making the animation last longer when
+   the animation was never the problem.
+
+   So the takeover re-wakes the overlay on a timer well inside
+   that window, for as long as it runs.
+--------------------------------------------------------- */
+const WAKE_EVERY_MS = 9000;
 
 const SOUNDS = {
   /* Under /sounds/ rather than /overlay/sounds/ deliberately:
@@ -135,6 +159,7 @@ let activeAudio = null;
    milestone, or the hard cap — an untracked bed would carry on
    banging over a silent stream. */
 let activeFx = [];
+let wakeTimer = null;
 
 /* ---------------------------------------------------------
    ⭐ IS THIS A MILESTONE?
@@ -152,6 +177,24 @@ export function isMilestone(times) {
 function clearAll() {
   for (const t of activeTimers) clearTimeout(t);
   activeTimers = [];
+
+  if (wakeTimer) {
+    clearInterval(wakeTimer);
+    wakeTimer = null;
+  }
+}
+
+/* Keeps #overlay-root awake for the whole takeover. Each call
+   resets the shared 15s sleep timer, so the interval only has
+   to be comfortably shorter than that. */
+function holdAwake() {
+  if (wakeTimer) clearInterval(wakeTimer);
+
+  try { sharedPopups.wake(); } catch { /* not fatal */ }
+
+  wakeTimer = setInterval(() => {
+    try { sharedPopups.wake(); } catch { /* not fatal */ }
+  }, WAKE_EVERY_MS);
 }
 
 function hideMilestone() {
@@ -252,6 +295,10 @@ export function runMilestone(number, place) {
   host.appendChild(layer);
 
   console.log(`[Milestone] ${number} ${place} — takeover started`);
+
+  /* Before anything else: without this the whole overlay goes
+     to opacity 0 at the 15-second mark. */
+  holdAwake();
 
   /* ---------------------------------------------------------
      ⭐ THREE WAYS TO STOP, because one is not enough.
