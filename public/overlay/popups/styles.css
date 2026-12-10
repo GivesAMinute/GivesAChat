@@ -650,3 +650,20 @@ body {
   70%  { transform: scale(1.62); opacity: 1; }
   100% { transform: scale(1.5); opacity: 1; }
 }
+
+/* ---------------------------------------------------------
+   ⭐ The numerals fade out together at the end.
+
+   Added by hideMilestone() a beat before the layer is
+   removed. Without it eighteen large glyphs disappear between
+   one frame and the next, which is the abrupt ending — the
+   canvas beside it already fades.
+
+   The per-numeral pop animations keep running underneath;
+   fading the whole layer on top of them reads as the
+   celebration receding rather than stopping.
+--------------------------------------------------------- */
+#milestone-layer.milestone-out {
+  opacity: 0;
+  transition: opacity 1100ms ease-out;
+}

@@ -57,6 +57,17 @@ const MILESTONE_AT = 100;
 --------------------------------------------------------- */
 const WAKE_EVERY_MS = 9000;
 
+/* ---------------------------------------------------------
+   ⭐ The numerals fade rather than vanish.
+
+   They were removed from the DOM the instant the audio ended,
+   which is as abrupt as it sounds — eighteen large glyphs
+   disappearing between one frame and the next. Fading the
+   layer lets them go together and matches the canvas, which
+   fades over a similar window.
+--------------------------------------------------------- */
+const LAYER_FADE_MS = 1100;
+
 const SOUNDS = {
   /* Under /sounds/ rather than /overlay/sounds/ deliberately:
      _headers marks /overlay/* no-cache so a source refresh
@@ -197,11 +208,25 @@ function holdAwake() {
   }, WAKE_EVERY_MS);
 }
 
-function hideMilestone() {
+function hideMilestone({ immediate = false } = {}) {
   clearAll();
 
   const el = document.getElementById("milestone-layer");
-  if (el) el.remove();
+
+  if (el) {
+    if (immediate) {
+      /* Only when a second milestone is replacing this one —
+         two layers cross-fading would read as a glitch. */
+      el.remove();
+    } else {
+      el.classList.add("milestone-out");
+
+      /* NOT in activeTimers: clearAll() has already run, and a
+         later hide must not cancel this removal and strand a
+         faded-out layer in the DOM forever. */
+      setTimeout(() => el.remove(), LAYER_FADE_MS + 120);
+    }
+  }
 
   if (activeAudio) {
     try {
@@ -211,10 +236,38 @@ function hideMilestone() {
     activeAudio = null;
   }
 
+  /* ---------------------------------------------------------
+     ⭐ Firework audio fades rather than stopping dead.
+
+     The bed is 37 seconds of continuous ambience. If the
+     takeover ends while it is still running — a short clip, a
+     replacement, the hard cap — cutting it mid-bang is jarring
+     in exactly the way the visuals were. Ramped down over
+     ~600ms and then paused.
+
+     Each ramp owns its own interval and clears it on the way
+     out, so a stalled fade cannot leave a timer running.
+  --------------------------------------------------------- */
   for (const fx of activeFx) {
     try {
-      fx.pause();
-      fx.currentTime = 0;
+      if (fx.paused || fx.volume <= 0.02) {
+        fx.pause();
+        continue;
+      }
+
+      const step = fx.volume / 10;
+      const ramp = setInterval(() => {
+        try {
+          fx.volume = Math.max(0, fx.volume - step);
+          if (fx.volume <= 0.02) {
+            clearInterval(ramp);
+            fx.pause();
+            fx.currentTime = 0;
+          }
+        } catch {
+          clearInterval(ramp);
+        }
+      }, 60);
     } catch { /* already gone */ }
   }
   activeFx = [];
@@ -265,7 +318,7 @@ function buildLayer(number, place) {
 --------------------------------------------------------- */
 export function runMilestone(number, place) {
   // A second milestone mid-takeover replaces the first.
-  hideMilestone();
+  hideMilestone({ immediate: true });
 
   const sound = SOUNDS[place] || SOUNDS["1st"];
 

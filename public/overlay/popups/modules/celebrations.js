@@ -205,6 +205,16 @@ const SPARK_GRAVITY = 260;   // px/s², gentler than real so bursts hang
 --------------------------------------------------------- */
 let fireworkBoost = 1;
 
+/* ---------------------------------------------------------
+   ⭐ HOW LONG THE CANVAS TAKES TO FADE AT THE END.
+
+   500ms is barely a blink — fine when the run already ends
+   with a thinned-out sky, abrupt when a milestone is still
+   full of confetti and bursts at the final second. A
+   milestone passes something much longer.
+--------------------------------------------------------- */
+let fadeOutMs = 500;
+
 function launchRocket() {
   return {
     x: rand(240, STAGE_W - 240),
@@ -437,6 +447,7 @@ function start(kind, durationMs, buildParticles, opts = {}) {
      one place and resets them on every run, so a milestone can
      never leak its settings into the next ordinary claim. */
   fireworkBoost = Number(opts.fireworks) > 0 ? Number(opts.fireworks) : 1;
+  fadeOutMs = Number(opts.fadeMs) > 0 ? Number(opts.fadeMs) : 500;
 
   // A second claim mid-effect replaces the first rather than
   // stacking two animation loops.
@@ -498,11 +509,17 @@ function start(kind, durationMs, buildParticles, opts = {}) {
 
     ctx.clearRect(0, 0, STAGE_W, STAGE_H);
 
-    /* Only the last half second fades. The taper has already
-       thinned things out by then, so this catches whatever is
-       still mid-air rather than cutting a full sky. */
+    /* The tail of the run fades out — half a second by
+       default, since the taper has already thinned things out
+       by then and this only catches whatever is still mid-air.
+
+       A milestone overrides it: that run keeps spawning to 90%
+       and so arrives at the end with a full sky, where half a
+       second reads as the power being cut. */
     const remaining = stopAt - now;
-    const fade = remaining < 500 ? Math.max(0, remaining / 500) : 1;
+    const fade = remaining < fadeOutMs
+      ? Math.max(0, remaining / fadeOutMs)
+      : 1;
 
     if (mode === "confetti") {
       /* ⭐ Fireworks first — painter's order IS the layering. */

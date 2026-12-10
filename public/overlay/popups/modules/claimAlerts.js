@@ -499,7 +499,11 @@ export function renderClaimAlert(data) {
        is 16s and ran into the same emptying problem, just less
        visibly.
     --------------------------------------------------------- */
-    const effectOpts = { fireworks: 2.6, respawn: 0.9 };
+    /* fadeMs: the default 500ms tail is for a run that has
+       already thinned out. This one spawns to 90% and so hits
+       the end with a full sky, where half a second looks like
+       the power being cut. 2.5s lets it recede instead. */
+    const effectOpts = { fireworks: 2.6, respawn: 0.9, fadeMs: 2500 };
 
     if (claim.effect === "confetti") runConfetti(ms, effectOpts);
     else runBalloons(ms, effectOpts);
