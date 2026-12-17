@@ -174,9 +174,9 @@ const PLATFORM_ALIASES = {
    showing its own badge and showing Beam's.
 --------------------------------------------------------- */
 const KNOWN_PLATFORMS = new Set([
-  "arena", "beam", "bitchute", "blaze", "facebook", "kick",
-  "nimotv", "odysee", "pilled", "razo", "rumble", "starvios",
-  "twitch", "velora", "vpzone", "youtube"
+  "antislave", "arena", "beam", "bitchute", "blaze", "facebook",
+  "kick", "nimotv", "odysee", "pilled", "razo", "rumble",
+  "starvios", "twitch", "velora", "vpzone", "youtube"
 ]);
 
 /* ---------------------------------------------------------

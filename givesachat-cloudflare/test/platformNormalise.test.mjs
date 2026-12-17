@@ -30,6 +30,24 @@ describe("normalisePlatform", () => {
     }
   });
 
+  /* Added Dec 2026. Beam's label for it is unconfirmed, which
+     is exactly the case the suffix rule exists for — no alias
+     entry was needed for any of these. */
+  it("resolves AntiSlave under any plausible spelling", () => {
+    for (const label of [
+      "antislave",
+      "antislavetv",
+      "antislave-tv",
+      "antislave.tv",
+      "antislave.com",
+      "antislavelive",
+      "antislavestream",
+      "AntiSlave"
+    ]) {
+      expect(normalisePlatform(label)).toBe("antislave");
+    }
+  });
+
   it("resolves Razo the same way, with no alias entries", () => {
     for (const label of ["razo", "razotv", "razo.tv", "razo-tv", "razolive"]) {
       expect(normalisePlatform(label)).toBe("razo");

@@ -132,6 +132,33 @@ export function colorForUsername(name, platform) {
       "#D94A87"
     ],
 
+    /* ---------------------------------------------------------
+       AntiSlave — built from the brand red Benon supplied,
+       #E8112D, weighted toward it with lighter tints for
+       spread.
+
+       ⚠️ THE BRAND COLOUR IS THE MARGINAL ONE HERE. Measured
+       against the bubble background (rgba(0,0,0,0.90)) it
+       comes out at 4.55:1 — over the 4.5 line by a hair. It
+       stays because it is the brand, but if the bubble ever
+       gets lighter this is the first entry to fail, and the
+       fix is to drop it for #F02438 (5.01:1), which is barely
+       distinguishable on screen.
+
+       #D81228, the obvious slightly-darker red, was measured
+       at 4.04:1 and left out — the same trap as the two Razo
+       magentas that looked right on a white mock-up.
+    --------------------------------------------------------- */
+    antislave: [
+      "#E8112D","#E8112D","#E8112D",
+      "#F02438","#F02438",
+      "#F5414F","#F5414F",
+      "#FA5A62",
+      "#FF6B70",
+      "#FF8080",
+      "#FF9A96"
+    ],
+
     blaze: [
       "#FF8800","#FF8800","#FF8800",
       "#FF9C33","#FF9C33",
