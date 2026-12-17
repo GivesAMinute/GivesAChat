@@ -3,6 +3,7 @@
 import { IGNORED_SENDER_TYPES, transformBeamMessage } from "./beamTransform.js";
 import { resolveKickAvatar } from "./kickAvatars.js";
 import { resolveVpzoneAvatar, vpzoneUsernameFrom } from "./vpzoneAvatars.js";
+import { resolveAntislaveAvatar } from "./antislaveAvatars.js";
 import { resolveBlazeOgs } from "./blazeRoles.js";
 
 /* ---------------------------------------------------------
@@ -69,6 +70,7 @@ export class BeamRoom {
     // repopulates by itself after an eviction.
     this.kickAvatarCache = new Map();
     this.vpzoneAvatarCache = new Map();
+    this.antislaveAvatarCache = new Map();
 
     /* Blaze OG role list. One shared entry rather than a per-user
        Map, because the API returns the whole role in one call. */
@@ -663,6 +665,18 @@ export class BeamRoom {
         payload.avatar = await resolveVpzoneAvatar(
           username,
           this.vpzoneAvatarCache,
+          this.env
+        );
+      }
+
+      /* AntiSlave is the same again — and for a clearer reason
+         than the others: their chat shows no avatars at all,
+         so Beam has nothing to relay. The pictures exist on
+         their profiles and are fetched by username. */
+      if (payload.platform === "antislave" && !payload.avatar) {
+        payload.avatar = await resolveAntislaveAvatar(
+          payload.username,
+          this.antislaveAvatarCache,
           this.env
         );
       }
