@@ -43,28 +43,19 @@ const AVATAR_FAIL_TTL_MS = 10 * 60 * 1000;  // 10m for a miss
 const MAX_AVATARS = 500;
 
 /* ---------------------------------------------------------
-   ⭐ WHICH COLUMN HOLDS THE PICTURE IS NOT YET CONFIRMED.
+   ⭐ CONFIRMED from a real row on 17 Dec 2026: the column is
+   avatar_url, and it holds a FULL url rather than a bucket
+   path:
 
-   The request captured from their site selects only `id`, so
-   the avatar column name was never visible. These are the
-   plausible names in the order they are likely, and
-   /api/antislave/profile dumps a real row so this can be cut
-   down to the one that is real.
+     "avatar_url": "https://api.antislave.com/storage/v1/
+        object/public/profile-media/<user>/<file>.webp"
 
-   Guessing a list is acceptable here only because a wrong
-   guess costs nothing: the chain falls through to null and
-   the message renders without a picture, which is exactly
-   what happens today.
+   This was a list of seven guesses until that row came back.
+   Narrowed to the one that exists — a fallback chain over
+   columns that do not exist is just noise once the answer is
+   known, and it would quietly mask a rename.
 --------------------------------------------------------- */
-const AVATAR_COLUMNS = [
-  "avatar_url",
-  "avatar",
-  "profile_media",
-  "profile_image",
-  "image_url",
-  "photo_url",
-  "picture"
-];
+const AVATAR_COLUMNS = ["avatar_url"];
 
 function safeAsset(url) {
   return typeof url === "string" && SAFE_ASSET.test(url) ? url : null;
@@ -113,8 +104,16 @@ async function fetchProfile(username, env) {
 
      Encoded because a username is third-party text going into
      a query string. */
+  /* ⭐ Only the two columns we use, NOT select=*.
+
+     Their profiles table has 41 columns including bio, social
+     links, donate and support urls — a person's biography and
+     contact details, fetched for every chatter and sitting in
+     worker memory, to draw a 40px picture. Asking for the two
+     fields we need is both less data over the wire and the
+     right default for someone else's personal information. */
   const url =
-    `${API_BASE}/profiles?select=*&username=ilike.` +
+    `${API_BASE}/profiles?select=username,avatar_url&username=ilike.` +
     encodeURIComponent(username);
 
   const res = await fetch(url, {
@@ -208,10 +207,4 @@ export async function resolveAntislaveAvatar(username, cache, env) {
   }
 
   return url;
-}
-
-/* Used by the /api/antislave/profile diagnostic so the column
-   names can be read from a real row instead of guessed. */
-export async function debugAntislaveProfile(username, env) {
-  return fetchProfile(username, env);
 }

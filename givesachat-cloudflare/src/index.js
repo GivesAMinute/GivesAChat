@@ -978,54 +978,17 @@ export default {
        OAuth token lives here and must never reach a browser.
     --------------------------------------------------------- */
     /* ---------------------------------------------------------
-       ⭐ TEMPORARY: dump an AntiSlave profile row.
+       AntiSlave avatars: /api/antislave/profile used to live
+       here, dumping a whole profile row so the avatar column
+       could be identified. Answered on 17 Dec 2026 — the
+       column is avatar_url and it holds a full url — and
+       removed, because the row it returned carried the user's
+       bio, social links and donate/support urls to answer a
+       question about one field.
 
-       Their avatars are fetched by username from a PostgREST
-       endpoint, but the request captured from their site
-       selected only `id`, so WHICH column holds the picture
-       was never visible. antislaveAvatars.js guesses from a
-       list; this prints a real row so the list can be cut
-       down to the column that exists.
-
-       Behind the ingest key, and the key itself is never
-       echoed — only the row, redacted. Remove once the column
-       is confirmed.
+       See antislaveAvatars.js; the lookup now asks for
+       username and avatar_url only.
     --------------------------------------------------------- */
-    if (url.pathname === "/api/antislave/profile" && request.method === "GET") {
-      const auth = checkKey(request, url, env.INGEST_KEY);
-      if (!auth.ok) return unauthorized();
-
-      const username = url.searchParams.get("username");
-      if (!username) {
-        return json({ ok: false, error: "pass ?username=" }, 200);
-      }
-
-      const { debugAntislaveProfile, pickAvatarFromRow } =
-        await import("./antislaveAvatars.js");
-
-      try {
-        const { row, error } = await debugAntislaveProfile(username, env);
-
-        return json({
-          ok: !error,
-          error: error || null,
-          found: !!row,
-
-          /* The whole point: what the columns are actually
-             called. */
-          columns: row ? Object.keys(row) : null,
-
-          /* What the current guess list resolves to, so a
-             working lookup is visible immediately rather than
-             only after a deploy. */
-          resolvedAvatar: row ? pickAvatarFromRow(row) : null,
-
-          row: row ? redactTokens(row) : null
-        }, 200);
-      } catch (err) {
-        return json({ ok: false, error: String(err?.message || err) }, 200);
-      }
-    }
 
     if (url.pathname === "/api/velora/goals" && request.method === "GET") {
       const auth = checkKey(request, url, env.OVERLAY_KEY);
