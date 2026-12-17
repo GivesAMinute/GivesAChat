@@ -535,29 +535,30 @@ export function transformBeamMessage(raw) {
   const platform = normalisePlatform(senderType);
 
   /* ---------------------------------------------------------
-     ⭐ TEMPORARY: the raw content of every AntiSlave message.
+     ⭐ ANTISLAVE GIFS DO NOT REACH US — and that is upstream.
 
-     Their stickers need wiring, and the picker markup only
-     shows how THEY render it — not what reaches us. Those two
-     have differed every time: Razo sent ":razo_shock:" as
-     plain text, VPZONE arrives as a proper {type:"emote", url}
-     embed, and Beam's own stickers come as {type:"sticker"}.
-     Which of those AntiSlave uses decides whether this is a
-     host allowlist entry or a whole substitution module.
+     Established 17 Dec 2026 while Benon was live on AntiSlave
+     posting GIFs. /beam/status reported:
 
-     Logs the Quill ops verbatim, because the embed objects are
-     the answer and a summary would discard exactly the fields
-     in question.
+       platformsSeen: ["antislave"]
+       lastSeen.antislave.text: "just posted a few gifs"
+       messageCount: 2
 
-     Scoped to one platform so it cannot flood the tail, and
-     temporary — remove once the stickers are in.
+     So Beam relays AntiSlave, under exactly the label
+     "antislave" — its TEXT arrives and renders. The GIFs
+     produced no message at all, and they were absent from
+     Beam's own chat too, so Beam's AntiSlave integration does
+     not carry GIF embeds.
+
+     Nothing to build here: we can only render what is relayed.
+     A probe that logged every AntiSlave message was removed
+     once this was settled — it had nothing left to observe,
+     because the frames in question never arrive.
+
+     If Beam adds support, the GIFs should need no work at all:
+     deltaToHtml's gif branch takes any absolute URL, and
+     giphy.com and tenor.com are already in RELAYED_EMOTE_HOST.
   --------------------------------------------------------- */
-  if (platform === "antislave") {
-    console.log(
-      `[ANTISLAVE] senderType=${JSON.stringify(senderType)} ` +
-      `ops=${JSON.stringify(raw.content?.ops ?? null).slice(0, 900)}`
-    );
-  }
 
   /* Checked against BOTH the raw label and the normalised one.
      Raw alone was how "arenasocial" slipped past a list that
