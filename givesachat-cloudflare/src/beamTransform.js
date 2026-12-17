@@ -534,6 +534,31 @@ export function transformBeamMessage(raw) {
 
   const platform = normalisePlatform(senderType);
 
+  /* ---------------------------------------------------------
+     ⭐ TEMPORARY: the raw content of every AntiSlave message.
+
+     Their stickers need wiring, and the picker markup only
+     shows how THEY render it — not what reaches us. Those two
+     have differed every time: Razo sent ":razo_shock:" as
+     plain text, VPZONE arrives as a proper {type:"emote", url}
+     embed, and Beam's own stickers come as {type:"sticker"}.
+     Which of those AntiSlave uses decides whether this is a
+     host allowlist entry or a whole substitution module.
+
+     Logs the Quill ops verbatim, because the embed objects are
+     the answer and a summary would discard exactly the fields
+     in question.
+
+     Scoped to one platform so it cannot flood the tail, and
+     temporary — remove once the stickers are in.
+  --------------------------------------------------------- */
+  if (platform === "antislave") {
+    console.log(
+      `[ANTISLAVE] senderType=${JSON.stringify(senderType)} ` +
+      `ops=${JSON.stringify(raw.content?.ops ?? null).slice(0, 900)}`
+    );
+  }
+
   /* Checked against BOTH the raw label and the normalised one.
      Raw alone was how "arenasocial" slipped past a list that
      already contained "arena" and produced a double render;
