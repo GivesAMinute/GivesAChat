@@ -660,7 +660,15 @@
     0 0 22px rgba(255, 0, 255, 0.55),
     0 0 40px rgba(255, 0, 255, 0.35);
 
-  padding: 4px 14px;
+  /* ⭐ Contents sit 4px lower, the box stays exactly where it
+     is and the same height.
+
+     Done by moving padding from the bottom to the top rather
+     than by nudging the children: 4/4 becomes 8/0, so the
+     vertical total is unchanged and the outline does not grow
+     or shift. Pushing the logo and text down with a transform
+     would have left them overhanging the border instead. */
+  padding: 8px 14px 0;
 
   display: inline-flex;
   align-items: center;
