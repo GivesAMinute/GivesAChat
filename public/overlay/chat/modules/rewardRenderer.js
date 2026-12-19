@@ -1,6 +1,7 @@
 // public/overlay/chat/modules/rewardRenderer.js
 
 import { renderVeloraRewardCard } from "../renderers/veloraRewardCard.js";
+import { randomiseCardDesign } from "../renderers/rewardCardDesigns.js";
 import { playRewardSound } from "./rewardSounds.js";
 import { scheduleExit } from "./chatMode.js";
 
@@ -25,6 +26,41 @@ export function handleReward(payload, container) {
     volts: payload.volts ?? payload.amount ?? payload.templateData?.amount ?? null
   };
 
+  /* ---------------------------------------------------------
+     ⭐ border.width IS THE POPUP FLAG, not styling.
+
+     Further down, `borderWidth === 2` decides whether a reward
+     also throws a popup image — it is how Benon's own design
+     marks which rewards pop.
+
+     randomiseCardDesign() therefore changes only the border
+     COLOUR and leaves the width exactly as Velora sent it, so
+     this value is the same before or after the swap. Read
+     here from the original anyway, so the ordering can never
+     matter.
+  --------------------------------------------------------- */
+  const borderWidth = payload.cardDesign?.border?.width ?? 3;
+
+  /* ---------------------------------------------------------
+     ⭐ RANDOM CARD DESIGN — channel point redemptions only.
+
+     Velora sends the creator's design with the redemption;
+     this swaps it for one of eight before drawing. Nothing
+     changes in Velora — the dashboard still holds his own
+     design, and only the overlay varies.
+
+     Volts are deliberately excluded. They come through this
+     same function but are a different kind of event with
+     their own card, and varying those was not the ask.
+  --------------------------------------------------------- */
+  if (!normalizedPayload.volts && payload.rewardId) {
+    normalizedPayload.cardDesign = randomiseCardDesign(payload.cardDesign);
+
+    console.log(
+      `[Reward] card design: ${normalizedPayload.cardDesign._designName}`
+    );
+  }
+
   const wrapper = document.createElement("div");
   wrapper.className = "chat-message platform-velora effect-enter";
 
@@ -38,8 +74,6 @@ export function handleReward(payload, container) {
   wrapper.appendChild(cardEl);
 
   container.appendChild(wrapper);
-
-  const borderWidth = payload.cardDesign?.border?.width ?? 3;
 
   /**
    * ⭐ POPUP LOGIC
