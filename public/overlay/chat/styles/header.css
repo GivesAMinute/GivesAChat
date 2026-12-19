@@ -238,7 +238,7 @@
      briefly tied together by a calc, but the sub goal ended up
      overlapping this bar's band on purpose, so --subgoal-top
      is now its own value. Moving this moves one bar. */
-  --givers-top: 133px;
+  --givers-top: 131px;
 
   /* ---------------------------------------------------------
      ⭐ Aligned to the "I" in GIVES, not to the GIVERS bar.
@@ -674,12 +674,17 @@
 
 /* Beam logo */
 #beam-logo {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
 
-  /* ⭐ Lower the logo slightly */
-  transform: translateY(9px);
+  /* ⭐ Lower the logo slightly.
+
+     Was 9px when the logo was 32px square. Flex centring puts
+     the smaller logo 2px further down to begin with, so the
+     nudge comes back by the same amount to leave it sitting
+     exactly where it did against the text. */
+  transform: translateY(7px);
 
   filter: drop-shadow(0px 0px 2px rgba(255,255,255,0.25));
 }
