@@ -116,6 +116,17 @@ const MAX_BACKOFF_MS = 60_000;
    three times. */
 const MAX_RECENT_IDS = 200;
 
+/* ⭐ HOLD EACH BOT MESSAGE A MOMENT. Human messages come in on the
+   webhook, which runs a second or two behind; bot messages come in
+   here on the socket, which is near-instant. So a bot's reply could
+   land in the lane ABOVE the viewer message it was answering (18 Dec
+   2026: the game's "❌ Nope, HendrikEbber - it's not John Fruscianto"
+   showed above HendrikEbber's "John Fruscianto"). A bot can only
+   reply to a message that's already in Velora, so holding bot
+   messages this long (from when they arrive) lets the webhook catch
+   up and puts them back in order. */
+const BOT_HOLD_MS = 2_500;
+
 export class VeloraChatRoom {
   constructor(state, env) {
     this.state = state;
@@ -570,6 +581,7 @@ export class VeloraChatRoom {
   }
 
   async handleMessage(frame) {
+    const arrivedAt = Date.now();
     this.messagesSeen++;
 
     if (!this.firstFrame) {
@@ -611,6 +623,11 @@ export class VeloraChatRoom {
     }
 
     if (!payload) return;
+
+    /* (see BOT_HOLD_MS) - timed from arrival, so bot messages keep
+       their own order however long the transform took */
+    const wait = BOT_HOLD_MS - (Date.now() - arrivedAt);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
 
     this.lastMessageAt = Date.now();
     this.botsForwarded++;

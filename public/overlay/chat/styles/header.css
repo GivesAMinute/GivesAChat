@@ -238,7 +238,7 @@
      briefly tied together by a calc, but the sub goal ended up
      overlapping this bar's band on purpose, so --subgoal-top
      is now its own value. Moving this moves one bar. */
-  --givers-top: 136px;
+  --givers-top: 133px;
 
   /* ---------------------------------------------------------
      ⭐ Aligned to the "I" in GIVES, not to the GIVERS bar.
@@ -687,7 +687,7 @@
 /* Label */
 #viewer-label {
   font-family: sans-serif;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   color: white;
 
