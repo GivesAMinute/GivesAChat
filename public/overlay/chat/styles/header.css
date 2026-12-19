@@ -338,10 +338,23 @@
           as the bottom, redrawing the outline the missing
           border had removed.
   --------------------------------------------------------- */
-  /* ⭐ The border and glow live on ::after, not here — see
-     below. This element keeps only the radius, which still
-     shapes the background. */
+  /* The border lives on ::after; the radius here still shapes
+     the background. */
   border-radius: 0 0 6px 6px;
+
+  /* ⭐ THE SAME PINK GLOW AS THE GIVERS BAR, value for value.
+
+     Copied from #viewer-box rather than approximated, so the
+     two read as one piece of furniture — if that one is ever
+     retuned, this should be changed with it.
+
+     On the parent, not on the masked ::after: see the note
+     there. The parent is unmasked, so the halo comes out even
+     all the way round, exactly as it does on the GIVERS box. */
+  box-shadow:
+    0 0 10px rgba(255, 0, 255, 0.9),
+    0 0 22px rgba(255, 0, 255, 0.55),
+    0 0 40px rgba(255, 0, 255, 0.35);
 
   /* ⭐ The backdrop fades in from nothing.
 
@@ -448,10 +461,15 @@
   border-top: 0;
   border-radius: 0 0 6px 6px;
 
-  /* Y-offset, no top spill. */
-  box-shadow:
-    0 5px 12px rgba(255, 0, 255, 0.55),
-    0 9px 26px rgba(255, 0, 255, 0.30);
+  /* ⚠️ NO GLOW HERE — it lives on #subgoal-box instead.
+
+     This pseudo-element is masked so its top fades out, and a
+     mask clips what it is applied to. A box-shadow drawn here
+     gets cut about by that same mask (and the mask tiles
+     beyond the border box, which makes the spill above the
+     bar unpredictable rather than absent). Putting the glow on
+     the unmasked parent gives the clean, even halo the GIVERS
+     bar has. */
 
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 55%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 55%);
