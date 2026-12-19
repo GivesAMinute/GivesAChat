@@ -309,6 +309,59 @@
    the whole thing is 34px instead of the widget's 51 — the
    header is crowded and the logo sits directly above.
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   ⭐ THE SUB GOAL'S GLOW, ON ITS OWN LAYER.
+
+   Same three values as #viewer-box, so the two bars read as
+   one piece of furniture — copied rather than approximated,
+   and if that one is retuned this should change with it.
+
+   ⚠️ WHY IT IS NOT ON #subgoal-box.
+
+   That element is z-index 1000000, because it has to paint in
+   front of the logo. A 40px glow on it therefore washed DOWN
+   over the GIVERS bar's logo, label and number, which sit at
+   z-index 1 — the bar was legible until the glow was matched,
+   then it was not.
+
+   Raising the GIVERS bar above the sub goal would fix the
+   wash and break the look Benon asked for earlier, where it
+   appears to slide out from underneath. And the glow cannot
+   go on a child of #subgoal-box either: a stacking context
+   takes its whole subtree with it, so anything inside is
+   still in front of everything below.
+
+   So the glow is drawn here instead, by the header's own
+   pseudo-element, positioned over the same rectangle:
+
+     1   this glow
+     2   the GIVERS bar and its contents
+     10  (popups) the milestone numerals
+     1000000  the sub goal body, in front of the logo
+
+   The bar's contents are above the halo; the sub goal's body
+   still occludes the bar's top edge.
+--------------------------------------------------------- */
+#chat-header::before {
+  content: "";
+  position: absolute;
+
+  top: var(--subgoal-top);
+  left: var(--subgoal-left);
+  width: var(--subgoal-width);
+  height: var(--subgoal-height);
+
+  border-radius: 0 0 6px 6px;
+  pointer-events: none;
+
+  box-shadow:
+    0 0 10px rgba(255, 0, 255, 0.9),
+    0 0 22px rgba(255, 0, 255, 0.55),
+    0 0 40px rgba(255, 0, 255, 0.35);
+
+  z-index: 1;
+}
+
 #subgoal-box {
   position: absolute;
 
@@ -342,19 +395,9 @@
      the background. */
   border-radius: 0 0 6px 6px;
 
-  /* ⭐ THE SAME PINK GLOW AS THE GIVERS BAR, value for value.
-
-     Copied from #viewer-box rather than approximated, so the
-     two read as one piece of furniture — if that one is ever
-     retuned, this should be changed with it.
-
-     On the parent, not on the masked ::after: see the note
-     there. The parent is unmasked, so the halo comes out even
-     all the way round, exactly as it does on the GIVERS box. */
-  box-shadow:
-    0 0 10px rgba(255, 0, 255, 0.9),
-    0 0 22px rgba(255, 0, 255, 0.55),
-    0 0 40px rgba(255, 0, 255, 0.35);
+  /* ⚠️ The glow is NOT here either — it is drawn by
+     #chat-header::before, on a layer underneath the GIVERS
+     bar's contents. See the note on that rule. */
 
   /* ⭐ The backdrop fades in from nothing.
 
@@ -664,7 +707,9 @@
      element, so the box, its outline, the Beam logo and both text
      spans all travel together. */
   top: var(--givers-top);
-  left: 190px;
+
+  /* 190 originally, nudged to 198 by eye on stream. */
+  left: 198px;
 
   background: transparent;
 
@@ -694,8 +739,14 @@
 
   pointer-events: none;
 
-  /* ⭐ Sits behind header logo */
-  z-index: 1;
+  /* ⭐ Behind the header logo, but ABOVE the sub goal's glow.
+
+     2, not 1: #chat-header::before draws that glow at z-index
+     1 over the same area, and at equal z-index the pseudo-
+     element paints first but the halo still landed over the
+     logo and text. One higher puts the whole bar — outline,
+     Beam logo, label and number — cleanly in front of it. */
+  z-index: 2;
 }
 
 /* Beam logo */
