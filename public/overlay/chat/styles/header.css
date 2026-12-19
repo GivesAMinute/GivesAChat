@@ -686,13 +686,13 @@
   height: 28px;
   object-fit: contain;
 
-  /* ⭐ Lower the logo slightly.
+  /* ⭐ Lower the logo slightly. Tuned by eye on stream.
 
-     Was 9px when the logo was 32px square. Flex centring puts
-     the smaller logo 2px further down to begin with, so the
-     nudge comes back by the same amount to leave it sitting
-     exactly where it did against the text. */
-  transform: translateY(7px);
+     9px back when the logo was 32px square; 7px when it
+     shrank to 28, because flex centring already places the
+     smaller logo 2px lower; then 8px, a final 1px down to
+     sit level with the text. */
+  transform: translateY(8px);
 
   filter: drop-shadow(0px 0px 2px rgba(255,255,255,0.25));
 }
