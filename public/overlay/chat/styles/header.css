@@ -576,8 +576,12 @@
      title that dissolves at the top is unreadable on stream.
      The text sits in a separate layer and stays fully opaque.
   --------------------------------------------------------- */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%);
+  /* 60% -> 45% -> 28% -> 20%. Each step shows more of the
+     fill, and therefore more of the marching stripes; 20%
+     still leaves the very top edge dissolving into the logo,
+     which is the only job this fade has. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 20%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 20%);
 
   /* Eases to the new value instead of jumping, so a sub landing
      mid-stream is a visible sweep rather than a blink. */
@@ -611,16 +615,23 @@
   position: absolute;
   inset: 0;
 
-  /* ⭐ Turned up: 10% -> 26% white, and wider bands.
+  /* ⭐ Turned up again: 10% -> 26% -> 42% white, and the gap
+     is now a dark band rather than nothing.
 
-     At 10% over #2222ee the stripes were there but easy to
-     miss on a bar this short. Opacity does most of the work,
-     but the width matters as much — a thin stripe on a 29px
-     bar reads as texture, a broad one reads as movement. */
+     That second part does more than the opacity did. A light
+     stripe over a transparent gap only ever contrasts against
+     the fill, so lifting the white alone flattens out — the
+     whole strip just gets paler. Alternating light against a
+     slightly DARKENED band doubles the swing between the two,
+     so the march reads clearly without the bar turning white.
+
+     The band width matters as much as either: a thin stripe
+     on a 29px bar reads as texture, a broad one reads as
+     movement. */
   background-image: repeating-linear-gradient(
     115deg,
-    rgba(255, 255, 255, 0.26) 0 13px,
-    rgba(255, 255, 255, 0) 13px 26px
+    rgba(255, 255, 255, 0.42) 0 13px,
+    rgba(0, 0, 0, 0.18) 13px 26px
   );
 
   /* ⚠️ THESE THREE NUMBERS MUST AGREE: the stripe period
@@ -629,7 +640,7 @@
      is more distracting than no animation at all. 26px. */
   background-size: 26px 100%;
 
-  animation: subgoalStripes 2.2s linear infinite;
+  animation: subgoalStripes 1.9s linear infinite;
 
   pointer-events: none;
 }
