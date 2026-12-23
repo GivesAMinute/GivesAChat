@@ -33,7 +33,15 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 64%;
+
+      /* ⭐ 46% of frame height, down from 64%.
+
+         The bars only need enough run to show a difference
+         between first and last; past that the chart just eats
+         camera. Everything except the fill is fixed height
+         (title, avatar, count, name), so shortening this
+         takes the height out of the bars themselves. */
+      height: 46%;
 
       display: flex;
       flex-direction: column;
@@ -62,16 +70,19 @@
     /* ⭐ 80% of the 1920 frame — 1536px.
 
        Only one chart is on screen at a time, so it takes the
-       width that used to be split between two. That is what
-       lets it carry fourteen bars: 14 x 88px with 16px gaps
-       is 1440, inside 1536 with room to breathe. */
+       width that used to be split between two.
+
+       80% -> 92%. At 1536 the fourteen bars left 96px unused
+       and the chart read as a block in the middle rather than
+       something spanning the frame. Wider bars at 1766 fill
+       it: 14 x 104px with 18px gaps is 1690. */
     .lb-col {
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       height: 100%;
-      flex: 0 1 1536px;
-      max-width: 80vw;
+      flex: 0 1 1766px;
+      max-width: 92vw;
     }
 
     .lb-title {
@@ -79,7 +90,7 @@
       font-weight: 800;
       letter-spacing: 2px;
       text-align: center;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       color: #fff;
       text-shadow: 0 2px 5px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.6);
     }
@@ -91,7 +102,7 @@
       display: flex;
       align-items: flex-end;
       justify-content: center;
-      gap: 16px;
+      gap: 18px;
       height: 100%;
     }
 
@@ -102,7 +113,7 @@
        rather than needing to be positioned per bar.
     --------------------------------------------------------- */
     .lb-bar {
-      width: 88px;
+      width: 104px;
       height: 100%;
       display: flex;
       flex-direction: column;
@@ -111,8 +122,8 @@
     }
 
     .lb-avatar {
-      width: 58px;
-      height: 58px;
+      width: 62px;
+      height: 62px;
       border-radius: 50%;
       background-size: cover;
       background-position: center;
@@ -163,7 +174,7 @@
       color: #fff;
       text-shadow: 0 2px 4px rgba(0,0,0,.95);
       margin-top: 6px;
-      max-width: 100px;
+      max-width: 116px;
       text-align: center;
       white-space: nowrap;
       overflow: hidden;
@@ -195,7 +206,7 @@
     --------------------------------------------------------- */
     #lb-footer {
       text-align: center;
-      padding: 10px 0 18px;
+      padding: 8px 0 14px;
       font-size: 17px;
       font-weight: 700;
       letter-spacing: 0.5px;
@@ -238,6 +249,6 @@
     </div>
   </div>
 
-  <script type="module" src="/overlay/leaderboard/main.js?v=4"></script>
+  <script type="module" src="/overlay/leaderboard/main.js?v=5"></script>
 </body>
 </html>
