@@ -200,6 +200,26 @@
     #lb-footer .lb-game {
       color: #FFD84D;
     }
+
+    /* ---------------------------------------------------------
+       Marks a preview so sample numbers can never be mistaken
+       for real standings if the source is left enabled.
+    --------------------------------------------------------- */
+    body.lb-sample #leaderboard::before {
+      content: "SAMPLE DATA — PREVIEW";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #ff4d6d;
+      background: rgba(0, 0, 0, 0.72);
+      padding: 4px 14px;
+      border-radius: 0 0 6px 6px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
   </style>
 </head>
 <body>
@@ -212,6 +232,6 @@
     </div>
   </div>
 
-  <script type="module" src="/overlay/leaderboard/main.js?v=1"></script>
+  <script type="module" src="/overlay/leaderboard/main.js?v=2"></script>
 </body>
 </html>

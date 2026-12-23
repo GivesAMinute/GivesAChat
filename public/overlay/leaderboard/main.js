@@ -241,12 +241,67 @@ connect();
 
 /* ---------------------------------------------------------
    Preview without waiting for a claim:
-     /overlay/leaderboard/?key=...&preview=1
+
+     ?preview=1   sample data — judge the layout
+     ?preview=live  the real board, whatever is in it
+
+   ⚠️ THE DEFAULT IS SAMPLE DATA, and that is the point.
+
+   The first version fetched the real board here, which is
+   empty until two people have two or more claims recorded —
+   so adding the preview URL to OBS showed a blank screen and
+   looked broken. A preview that cannot render until the
+   feature has been running for weeks is not a preview.
+
+   Marked on screen as sample so it can never be mistaken for
+   real standings if the source is left on during a stream.
 
    Query string only, so nothing on the wire can trigger it.
 --------------------------------------------------------- */
-if (new URLSearchParams(location.search).get("preview") === "1") {
-  console.log("[Leaderboard] preview mode");
+const previewMode = new URLSearchParams(location.search).get("preview");
+
+const SAMPLE = {
+  "1st": [
+    { username: "net-TV", count: 17 },
+    { username: "CompTech", count: 11 },
+    { username: "Kluma", count: 8 },
+    { username: "melbournedoug", count: 6 },
+    { username: "PhLoMiX", count: 4 },
+    { username: "VPgirl", count: 3 },
+    { username: "ELFSAR", count: 2 }
+  ],
+  "2nd": [
+    { username: "CompTech", count: 14 },
+    { username: "net-TV", count: 9 },
+    { username: "Kluma", count: 5 },
+    { username: "PhLoMiX", count: 3 },
+    { username: "melbournedoug", count: 2 }
+  ]
+};
+
+function showSample() {
+  const cols = document.getElementById("lb-columns");
+  cols.replaceChildren(
+    buildColumn("1st", SAMPLE["1st"]),
+    buildColumn("2nd", SAMPLE["2nd"])
+  );
+
+  document.body.classList.add("lb-sample");
+
+  root.classList.remove("lb-show");
+  void root.offsetWidth;
+  root.classList.add("lb-show");
+
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = setTimeout(hide, VISIBLE_MS);
+}
+
+if (previewMode === "1") {
+  console.log("[Leaderboard] preview — SAMPLE data, not real standings");
+  showSample();
+  setInterval(showSample, VISIBLE_MS + 3000);
+} else if (previewMode === "live") {
+  console.log("[Leaderboard] preview — real board");
   show();
-  setInterval(show, VISIBLE_MS + 4000);
+  setInterval(show, VISIBLE_MS + 3000);
 }
