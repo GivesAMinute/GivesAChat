@@ -55,20 +55,23 @@
       display: flex;
       justify-content: center;
       align-items: flex-end;
-      gap: 90px;
-      padding: 0 70px 10px;
+      padding: 0 0 10px;
       height: 100%;
     }
 
-    /* Only one chart is on screen at a time, so it gets the
-       width that used to be split between two — which is what
-       lets it carry ten bars instead of eight. */
+    /* ⭐ 80% of the 1920 frame — 1536px.
+
+       Only one chart is on screen at a time, so it takes the
+       width that used to be split between two. That is what
+       lets it carry fourteen bars: 14 x 88px with 16px gaps
+       is 1440, inside 1536 with room to breathe. */
     .lb-col {
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       height: 100%;
-      flex: 0 1 940px;
+      flex: 0 1 1536px;
+      max-width: 80vw;
     }
 
     .lb-title {
@@ -88,7 +91,7 @@
       display: flex;
       align-items: flex-end;
       justify-content: center;
-      gap: 14px;
+      gap: 16px;
       height: 100%;
     }
 
@@ -99,7 +102,7 @@
        rather than needing to be positioned per bar.
     --------------------------------------------------------- */
     .lb-bar {
-      width: 64px;
+      width: 88px;
       height: 100%;
       display: flex;
       flex-direction: column;
@@ -108,8 +111,8 @@
     }
 
     .lb-avatar {
-      width: 46px;
-      height: 46px;
+      width: 58px;
+      height: 58px;
       border-radius: 50%;
       background-size: cover;
       background-position: center;
@@ -122,7 +125,7 @@
     .lb-avatar-blank { background: #3a3a46; }
 
     .lb-count {
-      font-size: 19px;
+      font-size: 22px;
       font-weight: 800;
       color: #fff;
       text-shadow: 0 2px 4px rgba(0,0,0,.9);
@@ -155,12 +158,12 @@
     }
 
     .lb-name {
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 600;
       color: #fff;
       text-shadow: 0 2px 4px rgba(0,0,0,.95);
       margin-top: 6px;
-      max-width: 72px;
+      max-width: 100px;
       text-align: center;
       white-space: nowrap;
       overflow: hidden;
@@ -235,6 +238,6 @@
     </div>
   </div>
 
-  <script type="module" src="/overlay/leaderboard/main.js?v=3"></script>
+  <script type="module" src="/overlay/leaderboard/main.js?v=4"></script>
 </body>
 </html>

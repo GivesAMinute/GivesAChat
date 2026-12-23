@@ -30,11 +30,20 @@ const API = "/api/claims/leaderboard";
    gone before the moment passes. */
 const VISIBLE_MS = 20000;
 
-/* Ten fits comfortably now that only one chart is on screen
-   at a time — two side by side only had room for eight each.
-   Beyond this the bars get too thin to carry an avatar, and
-   the leaders are the interesting part anyway. */
-const MAX_BARS = 10;
+/* Fourteen at the wider size. The chart spans 80% of the
+   1920 frame, which is 1536px: fourteen 88px bars with 16px
+   gaps need 1440. Beyond that they get too thin to carry an
+   avatar. */
+const MAX_BARS = 14;
+
+/* How long after the claim card the chart appears. */
+const AFTER_CARD_MS = 5000;
+
+/* A century claim runs a full-screen takeover first — see
+   popups/modules/milestone.js. These are its clip lengths
+   plus a beat. */
+const MILESTONE_1ST_MS = 46000;
+const MILESTONE_2ND_MS = 19000;
 
 const MIN_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30000;
@@ -180,14 +189,38 @@ function handle(payload) {
   const place = payload.data.place;
   if (place !== "1st" && place !== "2nd") return;
 
-  /* ⚠️ A beat behind the claim on purpose.
+  /* ---------------------------------------------------------
+     ⭐ AFTER the claim card, not alongside it.
 
-     The worker records the new total and broadcasts the card
-     from the same event, so fetching immediately can read the
-     board before the write lands and show a stale count for
-     the very person being celebrated. Two seconds also lets
-     the claim card have the screen to itself first. */
-  setTimeout(() => show(place), 2000);
+     Five seconds, so the card announcing the claim has the
+     screen to itself first and the chart reads as the
+     follow-up rather than competing with it.
+
+     It also has to be at least a moment: the worker records
+     the new total and broadcasts the card from the same
+     event, so fetching immediately can read the board before
+     the write lands and show a stale count for the very
+     person being celebrated.
+  --------------------------------------------------------- */
+  let delay = AFTER_CARD_MS;
+
+  /* ⚠️ A CENTURY CLAIM IS A DIFFERENT ANIMAL.
+
+     The 100th claim triggers the milestone takeover — the
+     whole frame full of numerals and a clip running 43
+     seconds for 1st, 16 for 2nd. A chart sliding up five
+     seconds into that would be fighting it.
+
+     So on a milestone the chart waits for the takeover to
+     finish instead. Keyed on the same number milestone.js
+     uses; if that ever stops being 100 these two need to
+     move together. */
+  if (Number(payload.data.times) === 100) {
+    delay = place === "1st" ? MILESTONE_1ST_MS : MILESTONE_2ND_MS;
+    console.log(`[Leaderboard] century claim — holding ${delay / 1000}s for the takeover`);
+  }
+
+  setTimeout(() => show(place), delay);
 }
 
 function stopHeartbeat() {
