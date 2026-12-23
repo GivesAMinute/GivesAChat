@@ -169,6 +169,20 @@ function handleChat(payload, container) {
     payload = normalizeYouTubePayload(payload);
   }
 
+  /* ⭐ Floating emotes are NOT spawned from here.
+
+     They live in their own browser source,
+     /overlay/floaties/, because this one is cropped in OBS
+     down to the lane column so it can sit left or right —
+     and OBS crops the rendered output, so anything drawn
+     outside that column never reaches the stream.
+
+     A first version did call maybeFloatEmotes() here. It
+     worked on a desktop, where nothing is cropped, and would
+     have failed silently on air. Spawning from both places
+     would also double every emote once the second source is
+     added. */
+
   const wrapper = document.createElement("div");
   wrapper.className = "chat-message effect-enter";
 

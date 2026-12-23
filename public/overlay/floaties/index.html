@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GivesAChat — Floating Emotes</title>
+
+  <!--
+    ⭐ A SOURCE THAT DOES ONE THING.
+
+    Emote-only chat messages drift across the full frame here,
+    separate from the chat overlay because that source is
+    CROPPED in OBS to the lane column — anything drawn outside
+    it is cut away before it reaches the stream.
+
+    OBS setup: 1920 x 1080, position 0,0, no crop. Nothing else
+    belongs in this source.
+
+    Only the floating-emote rules are loaded, not the whole
+    chat stylesheet: this page has no lane, no header and no
+    cards, and pulling in styles.css would bring the lane's
+    layout and the header's webfont along for no reason.
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+
+      /* Transparent for OBS. A background colour here would
+         cover the camera with a solid rectangle. */
+      background: transparent;
+    }
+
+    #floating-emote-layer {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+
+      /* Nothing else is in this source, so the value only has
+         to be positive. Kept identical to the chat overlay's
+         so the two cannot drift apart. */
+      z-index: 99998;
+    }
+
+    /* ---------------------------------------------------------
+       TWO ELEMENTS, because one cannot do both.
+
+       The wrapper drifts and fades; the image inside pulses
+       and rotates. Both are transforms, and a single element
+       runs only one transform animation — the second silently
+       wins and the drift vanishes.
+    --------------------------------------------------------- */
+    .float-emote {
+      position: absolute;
+      will-change: transform, opacity;
+      animation: floatDrift var(--dur, 30000ms) linear forwards;
+    }
+
+    @keyframes floatDrift {
+      0%   { transform: translate(0, 0);                      opacity: 0; }
+      6%   {                                                  opacity: 1; }
+      88%  {                                                  opacity: 1; }
+      100% { transform: translate(var(--dx, 0), var(--dy, 0)); opacity: 0; }
+    }
+
+    .float-emote-img {
+      display: block;
+      height: auto;
+
+      /* Lifts flat-coloured artwork off a busy camera image. */
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+
+      animation: floatPulse var(--pulse, 2s) ease-in-out infinite alternate;
+    }
+
+    @keyframes floatPulse {
+      from { transform: scale(0.85) rotate(calc(var(--rot, 15deg) * -1)); }
+      to   { transform: scale(1.15) rotate(var(--rot, 15deg)); }
+    }
+
+    .float-emote-out {
+      opacity: 0 !important;
+      transition: opacity 600ms ease-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- The layer is created by the script; nothing to mark up. -->
+  <script type="module" src="/overlay/floaties/main.js?v=1"></script>
+</body>
+</html>

@@ -621,3 +621,15 @@ body.scrollback #messages::-webkit-scrollbar {
   margin: 4px 0 2px;
   border-radius: 8px;
 }
+
+/* ---------------------------------------------------------
+   ⭐ FLOATING EMOTES LIVE IN THEIR OWN SOURCE.
+
+   The rules used to be here. They were moved to
+   /overlay/floaties/ once it became clear this source is
+   CROPPED in OBS to the lane column — so a full-canvas effect
+   drawn from this page is clipped away before it reaches the
+   stream, however correct the CSS is.
+
+   modules/floatingEmotes.js is still shared by that page.
+--------------------------------------------------------- */
