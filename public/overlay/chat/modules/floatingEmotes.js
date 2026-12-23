@@ -25,16 +25,29 @@
    gives the source.
 --------------------------------------------------------- */
 
-/* Six at a time was chosen over a dozen: enough to read as a
-   swarm when chat reacts together, sparse enough that a face
-   and the sub goal bar stay visible. */
-const MAX_FLOATING = 6;
+/* ---------------------------------------------------------
+   ⭐ THESE TWO HAVE TO MOVE TOGETHER.
+
+   MAX_PER_MESSAGE is what Benon asked to raise — ten emotes
+   from one message. But the total cap is what decides how
+   many are actually ON SCREEN: leave it at six and a
+   ten-emote message spawns ten, immediately evicts four, and
+   the request quietly does nothing.
+
+   So the ceiling goes up with it. Twelve rather than exactly
+   ten, so a second message arriving while the first is still
+   drifting can add a couple without instantly cannibalising
+   it — at ten they would trade one-for-one.
+--------------------------------------------------------- */
+const MAX_FLOATING = 12;
 
 const LIFETIME_MS = 30000;
 
-/* One message holding five emotes should not spend the whole
-   budget by itself. */
-const MAX_PER_MESSAGE = 3;
+/* A single message can now fill the screen on its own, which
+   is the point — someone spamming ten emotes in one line gets
+   ten floating. See the note above on why the ceiling moved
+   with it. */
+const MAX_PER_MESSAGE = 10;
 
 const SIZE_PX = 90;
 
