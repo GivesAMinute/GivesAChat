@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GivesAChat — Claim Leaderboard</title>
+
+  <!--
+    ⭐ Its own browser source: 1920 x 1080, position 0,0, NO CROP.
+
+    The chat source is cropped in OBS to the lane column, so
+    anything full-frame drawn from there is clipped away. Same
+    reason the floating emotes got their own source.
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    /* ---------------------------------------------------------
+       Anchored to the bottom — the bars grow up out of the
+       edge of frame, which is what makes them read as a chart
+       rather than a floating panel.
+    --------------------------------------------------------- */
+    #leaderboard {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 64%;
+
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+
+      pointer-events: none;
+
+      opacity: 0;
+      transform: translateY(40px);
+      transition: opacity 500ms ease-out, transform 500ms ease-out;
+    }
+
+    #leaderboard.lb-show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #lb-columns {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 90px;
+      padding: 0 70px 10px;
+      height: 100%;
+    }
+
+    .lb-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 100%;
+      flex: 0 1 620px;
+    }
+
+    .lb-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-align: center;
+      margin-bottom: 10px;
+      color: #fff;
+      text-shadow: 0 2px 5px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.6);
+    }
+
+    .lb-first  .lb-title { color: #FFD84D; }
+    .lb-second .lb-title { color: #FF7AD9; }
+
+    .lb-bars {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 14px;
+      height: 100%;
+    }
+
+    /* ---------------------------------------------------------
+       One bar. The column is full height and the FILL inside
+       it is the part that scales — so the avatar and count sit
+       on top of the bar wherever its head happens to be,
+       rather than needing to be positioned per bar.
+    --------------------------------------------------------- */
+    .lb-bar {
+      width: 64px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .lb-avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background-size: cover;
+      background-position: center;
+      border: 2px solid rgba(255,255,255,.85);
+      box-shadow: 0 2px 8px rgba(0,0,0,.7);
+      margin-bottom: 4px;
+      flex: none;
+    }
+
+    .lb-avatar-blank { background: #3a3a46; }
+
+    .lb-count {
+      font-size: 19px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,.9);
+      margin-bottom: 3px;
+      flex: none;
+    }
+
+    /* The growing part. */
+    .lb-fill {
+      width: 100%;
+      height: 0;
+      border-radius: 6px 6px 0 0;
+      animation: lbGrow 900ms cubic-bezier(.2,.8,.3,1) forwards;
+      animation-delay: var(--delay, 0ms);
+    }
+
+    @keyframes lbGrow {
+      from { height: 0; }
+      to   { height: var(--h, 50%); }
+    }
+
+    .lb-first .lb-fill {
+      background: linear-gradient(180deg, #FFE27A, #E2AF00);
+      box-shadow: 0 0 14px rgba(226,175,0,.55);
+    }
+
+    .lb-second .lb-fill {
+      background: linear-gradient(180deg, #FF9FE4, #C9269E);
+      box-shadow: 0 0 14px rgba(255,0,255,.45);
+    }
+
+    .lb-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,.95);
+      margin-top: 6px;
+      max-width: 72px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: none;
+    }
+
+    .lb-empty {
+      align-self: center;
+      color: rgba(255,255,255,.75);
+      font-size: 15px;
+      text-shadow: 0 2px 4px rgba(0,0,0,.9);
+      padding-bottom: 40px;
+    }
+
+    /* ---------------------------------------------------------
+       ⚠️ PLACEHOLDER BRANDING — CapWeinersCup.
+
+       Benon asked for the game's own logo, font and colours
+       here. I do not have any of them: there is no logo file
+       in public/, and the font and palette were never
+       supplied. Inventing a look for someone else's brand
+       would be worse than leaving an obvious gap, so this is
+       deliberately plain and clearly marked.
+
+       To finish it: drop the logo in public/icons/, say which
+       font and give me the hex codes, and this rule plus the
+       markup below is all that changes.
+    --------------------------------------------------------- */
+    #lb-footer {
+      text-align: center;
+      padding: 10px 0 18px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #fff;
+      text-shadow: 0 2px 5px rgba(0,0,0,.95);
+    }
+
+    #lb-footer .lb-game {
+      color: #FFD84D;
+    }
+  </style>
+</head>
+<body>
+  <div id="leaderboard">
+    <div id="lb-columns"></div>
+
+    <div id="lb-footer">
+      Claim 1st or 2nd to the stream for special rewards in
+      <span class="lb-game">The Velora CapWeinersCup Game</span>
+    </div>
+  </div>
+
+  <script type="module" src="/overlay/leaderboard/main.js?v=1"></script>
+</body>
+</html>

@@ -35,6 +35,8 @@ import {
   getRewardSnapshot,
   sampleAlert,
   getAlertSamples,
+  recordClaimTotal,
+  getClaimLeaderboard,
   recordClaim,
   getClaims
 } from "./veloraTokenStore.js";
@@ -2104,6 +2106,28 @@ export default {
     /* Tonight's 1st / 2nd GIVER (read by the song-request bridge).
        Public on purpose: it's who claimed a reward on stream - the
        same names the claim cards show everyone. Read-only. */
+    /* ---------------------------------------------------------
+       All-time 1st / 2nd claim leaderboard, for the chart
+       overlay. Already sorted and already filtered to two or
+       more claims — the page draws what it is given.
+
+       Unauthenticated, like /api/claims beside it: it is a
+       list of public display names and claim counts that are
+       announced on stream anyway, and the overlay reads it
+       from a browser source.
+    --------------------------------------------------------- */
+    if (url.pathname === "/api/claims/leaderboard" && request.method === "GET") {
+      return new Response(JSON.stringify(await getClaimLeaderboard(env)), {
+        headers: {
+          "Content-Type": "application/json",
+          /* Short, not no-store: a claim triggers several
+             overlays to fetch at once, and the figures do not
+             change between them. */
+          "Cache-Control": "public, max-age=10"
+        }
+      });
+    }
+
     if (url.pathname === "/api/claims" && request.method === "GET") {
       return new Response(JSON.stringify(await getClaims(env)), {
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
@@ -2790,6 +2814,36 @@ export default {
             username: mapped.data.username || "",
             userId: veloraEvent?.data?.user?.id || veloraEvent?.data?.userId || "",
             at: Date.now()
+          })
+        );
+
+        /* ---------------------------------------------------------
+           ⭐ AND THE ALL-TIME LEADERBOARD.
+
+           Deliberately a second, separate record. The one above
+           keeps only tonight's latest claim per place and is
+           overwritten every stream — exactly what the song game
+           wants and exactly wrong for a leaderboard.
+
+           The value stored is mapped.data.times, which is
+           Velora's counts.lifetime: that viewer's all-time total
+           for this reward, not a count of what we have seen. So
+           a first sighting records their real figure rather than
+           starting them at one.
+
+           Also fire-and-forget. A leaderboard that misses an
+           entry is worth less than a claim celebration that
+           stutters on screen.
+        --------------------------------------------------------- */
+        ctx.waitUntil(
+          recordClaimTotal(env, {
+            place: mapped.data.place,
+            username: mapped.data.displayName || mapped.data.username || "",
+            times: mapped.data.times,
+            avatar:
+              mapped.data.avatarUrl ||
+              veloraEvent?.data?.user?.avatarUrl ||
+              null
           })
         );
       }

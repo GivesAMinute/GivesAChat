@@ -172,6 +172,76 @@ export class VeloraTokenStore {
         return new Response(JSON.stringify(claims), { headers: { "Content-Type": "application/json" } });
       }
 
+      /* -----------------------------------------------------
+         ⭐ THE CLAIM LEADERBOARD — all-time, per place.
+
+         Separate from "giver-claims" above, which holds only
+         TONIGHT'S latest claim of each place for the song
+         game and is overwritten every stream.
+
+         ⚠️ WE STORE A TOTAL, NOT A TALLY. Every claim
+         redemption carries counts.lifetime — Velora's own
+         all-time figure for that viewer and that reward — so
+         the first claim we ever see from someone already
+         tells us they are on 200, rather than starting them
+         at 1.
+
+         Kept as a MAXIMUM rather than overwritten, so an
+         event that arrives with the count missing (it is null
+         on some payloads, and renders as 1) can never knock a
+         real total back down to 1.
+
+         The honest limitation: a viewer who claimed forty
+         times and never claims again will not appear at all.
+         There is no Velora endpoint that lists redemptions
+         per user, so this can only learn from claims it sees.
+      ----------------------------------------------------- */
+      if (url.pathname.endsWith("/leaderboard/record")) {
+        const c = await request.json();
+
+        if (!c?.username || (c.place !== "1st" && c.place !== "2nd")) {
+          return new Response("ignored");
+        }
+
+        const board = (await this.storage.get("claim-leaderboard")) || {};
+        const place = (board[c.place] ||= {});
+
+        /* Case-insensitive key so "net-TV" and "net-tv" are one
+           person, while the display name keeps its real casing. */
+        const key = String(c.username).toLowerCase();
+        const prev = place[key] || { count: 0 };
+
+        const incoming = Number(c.times);
+        const count = Number.isFinite(incoming) && incoming > 0 ? incoming : 0;
+
+        place[key] = {
+          username: c.username,
+          count: Math.max(prev.count || 0, count),
+          avatar: c.avatar || prev.avatar || null,
+          at: Date.now()
+        };
+
+        await this.storage.put("claim-leaderboard", board);
+        return new Response("ok");
+      }
+
+      if (url.pathname.endsWith("/leaderboard/list")) {
+        const board = (await this.storage.get("claim-leaderboard")) || {};
+
+        /* Sorted and filtered here rather than in the overlay:
+           the page should receive what it draws, and the rule
+           "two or more" belongs with the data. */
+        const rank = (place) =>
+          Object.values(board[place] || {})
+            .filter((e) => (e.count || 0) >= 2)
+            .sort((a, b) => b.count - a.count || a.username.localeCompare(b.username));
+
+        return new Response(
+          JSON.stringify({ "1st": rank("1st"), "2nd": rank("2nd") }),
+          { headers: { "Content-Type": "application/json" } }
+        );
+      }
+
       if (url.pathname.endsWith("/alerts/log")) {
         const log = (await this.storage.get("alert-samples")) || [];
         return new Response(JSON.stringify(log), {
@@ -375,5 +445,34 @@ export async function getAlertSamples(env) {
     return await res.json();
   } catch {
     return [];
+  }
+}
+
+/* ---------------------------------------------------------
+   Claim leaderboard helpers.
+
+   Fire-and-forget on the way in, like sampleAlert: failing to
+   record a leaderboard entry must never affect the claim
+   celebration itself, which is the thing on screen.
+--------------------------------------------------------- */
+export async function recordClaimTotal(env, entry) {
+  try {
+    const id = env.VeloraTokenStore.idFromName("velora-tokens");
+    await env.VeloraTokenStore.get(id).fetch("https://do/leaderboard/record", {
+      method: "POST",
+      body: JSON.stringify(entry)
+    });
+  } catch (err) {
+    console.warn("[LEADERBOARD] record failed:", err?.message || err);
+  }
+}
+
+export async function getClaimLeaderboard(env) {
+  try {
+    const id = env.VeloraTokenStore.idFromName("velora-tokens");
+    const res = await env.VeloraTokenStore.get(id).fetch("https://do/leaderboard/list");
+    return await res.json();
+  } catch {
+    return { "1st": [], "2nd": [] };
   }
 }
