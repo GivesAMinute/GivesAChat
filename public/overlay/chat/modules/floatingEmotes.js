@@ -36,7 +36,7 @@ const LIFETIME_MS = 30000;
    budget by itself. */
 const MAX_PER_MESSAGE = 3;
 
-const SIZE_PX = 120;
+const SIZE_PX = 90;
 
 /* Kept under the chat wrapper's 99999 on purpose. These drift
    across the whole frame, and chat that cannot be read because
@@ -105,28 +105,39 @@ function spawnOne(url) {
   const wrap = document.createElement("div");
   wrap.className = "float-emote";
 
-  /* ⭐ Start somewhere in the open, then drift.
+  /* ---------------------------------------------------------
+     ⭐ THE WHOLE FRAME, AND GUARANTEED TO STAY IN IT.
 
-     Inset from the edges so nothing spawns half off-frame.
+     Both ends of the journey are picked as positions, and the
+     drift is the difference between them — rather than a
+     random push from a random start, which is what the first
+     version did. That could begin near an edge and shove the
+     emote straight out of frame, so it had to be kept to the
+     middle band and never used the lower third of the canvas.
 
-     Deliberately NOT biased away from one side: the chat lane
-     moves between the left and the right of the canvas
-     depending on the scene, so a clearance carved out of one
-     side would be wrong half the time. Spread evenly instead
-     and let the lane sit on top of whatever passes behind it.
+     Expressed in vw/vh so the travel is in the same units as
+     the layer, which is fixed to the viewport. A pixel offset
+     would not survive a source rendered at another size.
 
-     Kept out of the lower band, which is where the lane is in
-     either position. */
-  const startX = rand(8, 92);
-  const startY = rand(6, 62);
+     Deliberately NOT biased away from one side: the lane moves
+     between left and right depending on the scene, so a
+     clearance carved out of either would be wrong half the
+     time. Spread everywhere and let the lane sit on top of
+     whatever passes behind it.
+  --------------------------------------------------------- */
+  const X_MIN = 4, X_MAX = 90;   // % — right edge leaves room for the emote
+  const Y_MIN = 4, Y_MAX = 86;
+
+  const startX = rand(X_MIN, X_MAX);
+  const startY = rand(Y_MIN, Y_MAX);
+  const endX = rand(X_MIN, X_MAX);
+  const endY = rand(Y_MIN, Y_MAX);
 
   wrap.style.left = `${startX}%`;
   wrap.style.top = `${startY}%`;
 
-  /* Travel far enough to read as movement across 30s without
-     leaving the frame. */
-  wrap.style.setProperty("--dx", `${rand(-420, 420)}px`);
-  wrap.style.setProperty("--dy", `${rand(-260, 260)}px`);
+  wrap.style.setProperty("--dx", `${(endX - startX).toFixed(2)}vw`);
+  wrap.style.setProperty("--dy", `${(endY - startY).toFixed(2)}vh`);
   wrap.style.setProperty("--dur", `${LIFETIME_MS}ms`);
 
   const img = document.createElement("img");
@@ -136,9 +147,15 @@ function spawnOne(url) {
   img.style.width = `${SIZE_PX}px`;
 
   /* Each turns and breathes at its own rate, so a group that
-     arrives together does not pulse in lockstep. */
-  img.style.setProperty("--rot", `${rand(8, 26)}deg`);
-  img.style.setProperty("--pulse", `${rand(1.4, 2.6)}s`);
+     arrives together does not move in lockstep.
+
+     The rock left-to-right was 1.4-2.6s and read as sluggish
+     against a 30s drift; 0.7-1.3s gives it some life without
+     becoming a vibration. A wider swing goes with the faster
+     rate, since a quick rock through a small angle just looks
+     like jitter. */
+  img.style.setProperty("--rot", `${rand(12, 30)}deg`);
+  img.style.setProperty("--pulse", `${rand(0.7, 1.3)}s`);
 
   /* A broken image would otherwise float as an empty box for
      the full thirty seconds. */
