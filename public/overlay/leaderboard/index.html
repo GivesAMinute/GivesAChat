@@ -60,16 +60,19 @@
       height: 100%;
     }
 
+    /* Only one chart is on screen at a time, so it gets the
+       width that used to be split between two — which is what
+       lets it carry ten bars instead of eight. */
     .lb-col {
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       height: 100%;
-      flex: 0 1 620px;
+      flex: 0 1 940px;
     }
 
     .lb-title {
-      font-size: 22px;
+      font-size: 26px;
       font-weight: 800;
       letter-spacing: 2px;
       text-align: center;
@@ -232,6 +235,6 @@
     </div>
   </div>
 
-  <script type="module" src="/overlay/leaderboard/main.js?v=2"></script>
+  <script type="module" src="/overlay/leaderboard/main.js?v=3"></script>
 </body>
 </html>

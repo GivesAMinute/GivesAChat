@@ -30,9 +30,11 @@ const API = "/api/claims/leaderboard";
    gone before the moment passes. */
 const VISIBLE_MS = 20000;
 
-/* More than this and the bars get too thin to carry an
-   avatar. The leaders are the interesting part anyway. */
-const MAX_BARS = 8;
+/* Ten fits comfortably now that only one chart is on screen
+   at a time — two side by side only had room for eight each.
+   Beyond this the bars get too thin to carry an avatar, and
+   the leaders are the interesting part anyway. */
+const MAX_BARS = 10;
 
 const MIN_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30000;
@@ -121,23 +123,36 @@ function hide() {
   root.classList.remove("lb-show");
 }
 
-async function show() {
+/* ---------------------------------------------------------
+   ⭐ ONE CHART, FOR THE PLACE THAT WAS JUST CLAIMED.
+
+   A 1st claim shows the 1st board and nothing else; a 2nd
+   claim shows the 2nd. They are never on screen together.
+
+   The two are separate competitions, and showing both made
+   the one that mattered compete for attention with the one
+   that did not. It also halved the width available, which is
+   why each column could only carry eight bars.
+--------------------------------------------------------- */
+async function show(place) {
+  if (place !== "1st" && place !== "2nd") return;
+
   try {
     const res = await fetch(withKey(API), { headers: { Accept: "application/json" } });
     const data = await res.json();
 
-    const first = Array.isArray(data?.["1st"]) ? data["1st"] : [];
-    const second = Array.isArray(data?.["2nd"]) ? data["2nd"] : [];
+    const rows = Array.isArray(data?.[place]) ? data[place] : [];
 
-    /* Nothing to show at all — stay hidden rather than put an
-       empty frame on stream. */
-    if (!first.length && !second.length) {
-      console.log("[Leaderboard] nobody has two or more claims yet — not showing");
+    /* Nothing worth charting for THIS place — stay hidden
+       rather than put an empty axis on stream. The other
+       place having entries is irrelevant now. */
+    if (!rows.length) {
+      console.log(`[Leaderboard] no two-time ${place} claimers yet — not showing`);
       return;
     }
 
     const cols = document.getElementById("lb-columns");
-    cols.replaceChildren(buildColumn("1st", first), buildColumn("2nd", second));
+    cols.replaceChildren(buildColumn(place, rows));
 
     /* Restarts the entrance if a second claim lands while it
        is still up. */
@@ -148,7 +163,7 @@ async function show() {
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(hide, VISIBLE_MS);
 
-    console.log(`[Leaderboard] shown — ${first.length} 1st, ${second.length} 2nd`);
+    console.log(`[Leaderboard] shown — ${place}, ${rows.length} entries`);
   } catch (err) {
     console.warn("[Leaderboard] could not load:", err);
   }
@@ -161,6 +176,10 @@ function handle(payload) {
   if (payload?.type !== "velora_system") return;
   if (payload?.data?.alertType !== "claim") return;
 
+  /* Which board to show is decided by the claim itself. */
+  const place = payload.data.place;
+  if (place !== "1st" && place !== "2nd") return;
+
   /* ⚠️ A beat behind the claim on purpose.
 
      The worker records the new total and broadcasts the card
@@ -168,7 +187,7 @@ function handle(payload) {
      board before the write lands and show a stale count for
      the very person being celebrated. Two seconds also lets
      the claim card have the screen to itself first. */
-  setTimeout(show, 2000);
+  setTimeout(() => show(place), 2000);
 }
 
 function stopHeartbeat() {
@@ -279,12 +298,16 @@ const SAMPLE = {
   ]
 };
 
+/* Alternates, because only one is ever shown for real — and
+   both layouts still need judging. */
+let samplePlace = "1st";
+
 function showSample() {
+  const place = samplePlace;
+  samplePlace = place === "1st" ? "2nd" : "1st";
+
   const cols = document.getElementById("lb-columns");
-  cols.replaceChildren(
-    buildColumn("1st", SAMPLE["1st"]),
-    buildColumn("2nd", SAMPLE["2nd"])
-  );
+  cols.replaceChildren(buildColumn(place, SAMPLE[place]));
 
   document.body.classList.add("lb-sample");
 
@@ -297,11 +320,13 @@ function showSample() {
 }
 
 if (previewMode === "1") {
-  console.log("[Leaderboard] preview — SAMPLE data, not real standings");
+  console.log("[Leaderboard] preview — SAMPLE data, alternating 1st / 2nd");
   showSample();
   setInterval(showSample, VISIBLE_MS + 3000);
 } else if (previewMode === "live") {
-  console.log("[Leaderboard] preview — real board");
-  show();
-  setInterval(show, VISIBLE_MS + 3000);
+  console.log("[Leaderboard] preview — real board, alternating 1st / 2nd");
+  let p = "1st";
+  const tick = () => { show(p); p = p === "1st" ? "2nd" : "1st"; };
+  tick();
+  setInterval(tick, VISIBLE_MS + 3000);
 }
