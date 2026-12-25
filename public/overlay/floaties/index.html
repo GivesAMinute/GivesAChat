@@ -110,6 +110,44 @@
       transition: opacity 700ms ease-out;
     }
 
+    /* ---------------------------------------------------------
+       ?bounds=1 — shows where this page believes its edges
+       are. If these corners are not the corners of your
+       scene, the OBS source is not 1920x1080 at 0,0.
+    --------------------------------------------------------- */
+    #bounds-check {
+      position: fixed;
+      inset: 0;
+      border: 3px dashed #00e5ff;
+      pointer-events: none;
+      z-index: 2147483000;
+    }
+
+    #bounds-check .bc {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      background: #00e5ff;
+      opacity: .85;
+    }
+
+    #bounds-check .tl { left: 0;  top: 0; }
+    #bounds-check .tr { right: 0; top: 0; }
+    #bounds-check .bl { left: 0;  bottom: 0; }
+    #bounds-check .br { right: 0; bottom: 0; }
+
+    #bounds-check .bc-label {
+      position: absolute;
+      left: 50%;
+      top: 8px;
+      transform: translateX(-50%);
+      font: 700 20px monospace;
+      color: #00e5ff;
+      background: rgba(0,0,0,.75);
+      padding: 4px 12px;
+      border-radius: 6px;
+    }
+
     .float-emote-out {
       opacity: 0 !important;
       transition: opacity 600ms ease-out;
@@ -118,6 +156,6 @@
 </head>
 <body>
   <!-- The layer is created by the script; nothing to mark up. -->
-  <script type="module" src="/overlay/floaties/main.js?v=6"></script>
+  <script type="module" src="/overlay/floaties/main.js?v=7"></script>
 </body>
 </html>

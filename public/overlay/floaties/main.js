@@ -158,7 +158,46 @@ function connect() {
     socket = new WebSocket(withKey(WS_URL));
   } catch (err) {
     console.warn("[Floaties] could not open socket:", err);
-    return reconnect();
+    return re/* ---------------------------------------------------------
+   ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
+
+   Emotes are placed as a percentage of the viewport, so if
+   the browser source is not 1920x1080 they will be spread
+   perfectly across whatever box it actually is — and if that
+   box is smaller and centred in the scene, they look stuck in
+   the middle no matter how good the spread is.
+
+   Logged on every load so the question "is it the placement
+   or the source size" can be answered by looking rather than
+   by reasoning about percentages.
+--------------------------------------------------------- */
+console.log(
+  `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
+  (window.innerWidth === 1920 && window.innerHeight === 1080
+    ? " ✓"
+    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
+);
+
+/* ---------------------------------------------------------
+   ?bounds=1 — draw the page's real edges.
+
+   A frame and four corner blocks at the true extremes of the
+   viewport. If they do not sit on the corners of your scene,
+   the source is the problem and no amount of spreading will
+   fix it.
+--------------------------------------------------------- */
+if (new URLSearchParams(location.search).get("bounds") === "1") {
+  const box = document.createElement("div");
+  box.id = "bounds-check";
+  box.innerHTML =
+    '<span class="bc tl"></span><span class="bc tr"></span>' +
+    '<span class="bc bl"></span><span class="bc br"></span>' +
+    `<span class="bc-label">${window.innerWidth} x ${window.innerHeight}</span>`;
+  document.body.appendChild(box);
+  console.log("[Floaties] bounds overlay on");
+}
+
+connect();
   }
 
   socket.addEventListener("open", () => {
@@ -198,15 +237,132 @@ function reconnect() {
    chat overlay needed after the iPad kept dropping out. */
 for (const evt of ["online", "pageshow"]) {
   window.addEventListener(evt, () => {
-    if (!socket || socket.readyState > WebSocket.OPEN) reconnect();
+    if (!socket || socket.readyState > WebSocket.OPEN) re/* ---------------------------------------------------------
+   ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
+
+   Emotes are placed as a percentage of the viewport, so if
+   the browser source is not 1920x1080 they will be spread
+   perfectly across whatever box it actually is — and if that
+   box is smaller and centred in the scene, they look stuck in
+   the middle no matter how good the spread is.
+
+   Logged on every load so the question "is it the placement
+   or the source size" can be answered by looking rather than
+   by reasoning about percentages.
+--------------------------------------------------------- */
+console.log(
+  `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
+  (window.innerWidth === 1920 && window.innerHeight === 1080
+    ? " ✓"
+    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
+);
+
+/* ---------------------------------------------------------
+   ?bounds=1 — draw the page's real edges.
+
+   A frame and four corner blocks at the true extremes of the
+   viewport. If they do not sit on the corners of your scene,
+   the source is the problem and no amount of spreading will
+   fix it.
+--------------------------------------------------------- */
+if (new URLSearchParams(location.search).get("bounds") === "1") {
+  const box = document.createElement("div");
+  box.id = "bounds-check";
+  box.innerHTML =
+    '<span class="bc tl"></span><span class="bc tr"></span>' +
+    '<span class="bc bl"></span><span class="bc br"></span>' +
+    `<span class="bc-label">${window.innerWidth} x ${window.innerHeight}</span>`;
+  document.body.appendChild(box);
+  console.log("[Floaties] bounds overlay on");
+}
+
+connect();
   });
 }
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && (!socket || socket.readyState > WebSocket.OPEN)) {
-    reconnect();
+    re/* ---------------------------------------------------------
+   ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
+
+   Emotes are placed as a percentage of the viewport, so if
+   the browser source is not 1920x1080 they will be spread
+   perfectly across whatever box it actually is — and if that
+   box is smaller and centred in the scene, they look stuck in
+   the middle no matter how good the spread is.
+
+   Logged on every load so the question "is it the placement
+   or the source size" can be answered by looking rather than
+   by reasoning about percentages.
+--------------------------------------------------------- */
+console.log(
+  `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
+  (window.innerWidth === 1920 && window.innerHeight === 1080
+    ? " ✓"
+    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
+);
+
+/* ---------------------------------------------------------
+   ?bounds=1 — draw the page's real edges.
+
+   A frame and four corner blocks at the true extremes of the
+   viewport. If they do not sit on the corners of your scene,
+   the source is the problem and no amount of spreading will
+   fix it.
+--------------------------------------------------------- */
+if (new URLSearchParams(location.search).get("bounds") === "1") {
+  const box = document.createElement("div");
+  box.id = "bounds-check";
+  box.innerHTML =
+    '<span class="bc tl"></span><span class="bc tr"></span>' +
+    '<span class="bc bl"></span><span class="bc br"></span>' +
+    `<span class="bc-label">${window.innerWidth} x ${window.innerHeight}</span>`;
+  document.body.appendChild(box);
+  console.log("[Floaties] bounds overlay on");
+}
+
+connect();
   }
 });
+
+/* ---------------------------------------------------------
+   ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
+
+   Emotes are placed as a percentage of the viewport, so if
+   the browser source is not 1920x1080 they will be spread
+   perfectly across whatever box it actually is — and if that
+   box is smaller and centred in the scene, they look stuck in
+   the middle no matter how good the spread is.
+
+   Logged on every load so the question "is it the placement
+   or the source size" can be answered by looking rather than
+   by reasoning about percentages.
+--------------------------------------------------------- */
+console.log(
+  `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
+  (window.innerWidth === 1920 && window.innerHeight === 1080
+    ? " ✓"
+    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
+);
+
+/* ---------------------------------------------------------
+   ?bounds=1 — draw the page's real edges.
+
+   A frame and four corner blocks at the true extremes of the
+   viewport. If they do not sit on the corners of your scene,
+   the source is the problem and no amount of spreading will
+   fix it.
+--------------------------------------------------------- */
+if (new URLSearchParams(location.search).get("bounds") === "1") {
+  const box = document.createElement("div");
+  box.id = "bounds-check";
+  box.innerHTML =
+    '<span class="bc tl"></span><span class="bc tr"></span>' +
+    '<span class="bc bl"></span><span class="bc br"></span>' +
+    `<span class="bc-label">${window.innerWidth} x ${window.innerHeight}</span>`;
+  document.body.appendChild(box);
+  console.log("[Floaties] bounds overlay on");
+}
 
 connect();
 
