@@ -194,6 +194,33 @@ function handleBroadcast(payload) {
     return;
   }
 
+  /* ---------------------------------------------------------
+     ⭐ Paid stickers get a lane entry as well as the sticker.
+
+     The artwork itself is drawn by the floaties source, which
+     is the full uncropped frame — this lane is cropped to its
+     column and could not show a sticker placed at 82%/76%
+     anyway. What belongs here is the record of it.
+
+     Routed through renderVeloraSystemMessage rather than given
+     its own renderer: it is the same bubble every other Velora
+     alert uses, and a second near-identical renderer is how
+     two surfaces drift apart.
+  --------------------------------------------------------- */
+  if (payload.type === "velora_sticker") {
+    renderVeloraSystemMessage(
+      "channel.stream_alert",
+      {
+        alertType: "sticker",
+        displayName: payload.data?.displayName,
+        stickerName: payload.data?.name,
+        volts: payload.data?.volts
+      },
+      container
+    );
+    return;
+  }
+
   if (payload.type === "velora_alert") {
     handleVeloraStreamAlert(payload.data);
     return;

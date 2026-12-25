@@ -527,6 +527,35 @@ function renderVeloraSystemMessage(event, data, container) {
       ? `${who} gifted ${data.count} sub(s)!`
       : `${who} gifted a sub!`;
   }
+  /* ---------------------------------------------------------
+     ⭐ PAID STICKER — a record in the lane.
+
+     The sticker itself appears on the floaties source and is
+     gone in six seconds. This line is the receipt: Benon's
+     Velora backend lists them as
+     "Dale-Bold sent Sticker: Trippy (25V)", and the lane
+     should read the same so the two can be matched up.
+
+     ⚠️ THE NAME IS ESCAPED. `text` below goes into innerHTML,
+     and a sticker name is third-party text — artists upload
+     these. That is the exact route the superchat XSS took in
+     this project once already.
+  --------------------------------------------------------- */
+  else if (data.alertType === "sticker") {
+    const esc = (v) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const name = esc(data.stickerName || "a sticker");
+    const volts = Number(data.volts) || 0;
+
+    text = volts
+      ? `${who} sent Sticker: ${name} (${volts}V)`
+      : `${who} sent Sticker: ${name}`;
+  }
   else if (data.alertType === "raid") {
     const viewers = data.viewers ?? data.count ?? data.templateData?.viewers;
     text = viewers
