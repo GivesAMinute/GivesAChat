@@ -278,8 +278,12 @@ export async function transformVeloraChatMessage(msg, env) {
       msg.text ||
       "";
 
+    /* ⭐ The SENDER's username, so an emote from their own
+       channel can be resolved — see loadSenderEmotes. The
+       username (the slug), not the display name: that is what
+       /api/emotes/channel/<name> expects. */
     const htmlMessage = sanitizeHtml(
-      await applyVeloraEmotes(rawMessage, env)
+      await applyVeloraEmotes(rawMessage, env, msg.username || msg.displayName || null)
     );
 
     const effect =
@@ -355,8 +359,14 @@ export async function transformVeloraEvent(event, payload, env) {
         data.text ||
         "";
 
+      /* Sender's own channel emotes — see loadSenderEmotes.
+         Username, not display name. */
       const htmlMessage = sanitizeHtml(
-        await applyVeloraEmotes(rawMessage, env)
+        await applyVeloraEmotes(
+          rawMessage,
+          env,
+          data.username || data.user?.username || null
+        )
       );
 
       const effect =

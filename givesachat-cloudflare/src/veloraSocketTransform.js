@@ -141,8 +141,14 @@ export async function transformVeloraSocketMessage(frame, env) {
   /* Same two steps, in the same order, as the webhook path:
      emotes expanded first, then sanitised. Reversing them would
      strip the <img> tags the emote pass just inserted. */
+  /* Sender's own channel emotes — see loadSenderEmotes in
+     veloraEmotes.js. The username, not the display name. */
   const htmlMessage = sanitizeHtml(
-    await applyVeloraEmotes(cleaned, env)
+    await applyVeloraEmotes(
+      cleaned,
+      env,
+      sender.username || frame.username || null
+    )
   );
 
   const badges = Array.isArray(frame.badges)
