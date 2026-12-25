@@ -3,10 +3,14 @@
 /* ---------------------------------------------------------
    ⭐ EMOTES THAT BREAK OUT OF THE LANE
 
-   When someone posts an emote or sticker ON ITS OWN — no text
-   around it — a copy escapes the chat column and drifts across
-   the full stream canvas for half a minute, pulsing and
-   turning as it goes.
+   When someone posts an emote or sticker — on its own OR
+   inside a sentence — a copy escapes the chat column and
+   drifts across the full stream canvas for half a minute,
+   pulsing and turning as it goes.
+
+   The lane keeps the message whole: nothing is removed from
+   it, and the float is a separate copy in a separate browser
+   source.
 
    ⭐ NO SECOND BROWSER SOURCE IS NEEDED, which is the first
    thing you would reach for. The chat overlay is already the
@@ -114,19 +118,28 @@ function rand(min, max) {
 }
 
 /* ---------------------------------------------------------
-   An emote-only message, by the same test the TTS already
-   uses: no text content, at least one image. Keeping the two
-   definitions identical matters — if they drifted, a message
-   could float without being spoken as an emote, or the other
-   way round.
+   ⭐ EVERY EMOTE, not just emote-only messages.
+
+   This started as "the message is nothing but emotes", on the
+   reasoning that a bare emote is the reaction gesture and
+   emotes inside sentences are just punctuation. Benon wants
+   both: an emote typed mid-sentence should fly too.
+
+   ⚠️ THE CHAT LANE IS UNTOUCHED BY THIS. Nothing is removed
+   from the message — the lane still renders the full text
+   with its emotes inline, exactly as before. The float is an
+   extra copy drawn in a different browser source, so "take
+   the emote out" costs the lane nothing.
+
+   The images are found by parsing the already-rendered html,
+   so whatever the lane shows as an emote is what flies: any
+   platform, including the Razo codes substituted upstream.
 --------------------------------------------------------- */
 export function emoteUrlsFromHtml(html) {
   if (!html || typeof html !== "string") return [];
 
   const div = document.createElement("div");
   div.innerHTML = html;
-
-  if (div.textContent.trim().length > 0) return [];
 
   return [...div.querySelectorAll("img")]
     .map((img) => img.getAttribute("src"))
@@ -244,8 +257,8 @@ function spawnOne(url) {
 }
 
 /**
- * Called for every chat message. Does nothing unless the
- * message is emotes and nothing else.
+ * Called for every chat message. Floats any emote images it
+ * contains; does nothing for a message with none.
  */
 export function maybeFloatEmotes(payload) {
   try {
