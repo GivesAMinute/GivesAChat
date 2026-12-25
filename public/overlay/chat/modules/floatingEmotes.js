@@ -135,20 +135,62 @@ function rand(min, max) {
    so whatever the lane shows as an emote is what flies: any
    platform, including the Razo codes substituted upstream.
 --------------------------------------------------------- */
-export function emoteUrlsFromHtml(html) {
+/* ---------------------------------------------------------
+   ⭐ UNICODE EMOJI COUNT TOO, and they are not images.
+
+   YouTube's picker shows two different things that look
+   identical in its UI:
+
+     custom emoji   <img src="https://yt3.ggpht.com/...">
+                    real artwork, arrives as an <img>
+
+     standard emoji <img src="https://fonts.gstatic.com/
+                      .../1f607/72.png" alt="😇">
+                    ONLY an image inside YouTube's picker.
+                    Posted in chat it is the character 😇.
+
+   That is why the top row of the picker floated and nothing
+   below it did: everything under PEOPLE, NATURE, FOOD and the
+   rest is plain Unicode, so there was no <img> to collect.
+
+   Matching sequences, not single code points: a flag is two
+   regional indicators, and a family or a profession is
+   several emoji joined by zero-width joiners. Splitting those
+   would float three half-emoji instead of one.
+--------------------------------------------------------- */
+const EMOJI_SEQUENCE =
+  /\p{RI}\p{RI}|\p{Extended_Pictographic}(\uFE0F|\p{Emoji_Modifier})?(\u200D\p{Extended_Pictographic}(\uFE0F|\p{Emoji_Modifier})?)*/gu;
+
+export function emoteItemsFromHtml(html) {
   if (!html || typeof html !== "string") return [];
 
   const div = document.createElement("div");
   div.innerHTML = html;
 
-  return [...div.querySelectorAll("img")]
-    .map((img) => img.getAttribute("src"))
+  const items = [];
+
+  for (const img of div.querySelectorAll("img")) {
+    const src = img.getAttribute("src");
+
     /* Only real remote artwork. A data: URI or a relative path
        would still render, but these are third-party strings
        going straight into a src and the rest of this project
        checks them rather than trusting them. */
-    .filter((src) => typeof src === "string" && /^https:\/\//i.test(src))
-    .slice(0, MAX_PER_MESSAGE);
+    if (typeof src === "string" && /^https:\/\//i.test(src)) {
+      items.push({ kind: "img", src });
+    }
+  }
+
+  /* textContent, so emoji inside the text are found but the
+     alt text of the images above is not counted twice. */
+  const text = div.textContent || "";
+
+  for (const match of text.matchAll(EMOJI_SEQUENCE)) {
+    const char = match[0];
+    if (char) items.push({ kind: "char", char });
+  }
+
+  return items.slice(0, MAX_PER_MESSAGE);
 }
 
 function removeOldest() {
@@ -161,7 +203,7 @@ function removeOldest() {
   setTimeout(() => el.remove(), 600);
 }
 
-function spawnOne(url) {
+function spawnOne(item) {
   const host = ensureLayer();
 
   while (live.length >= MAX_FLOATING) removeOldest();
@@ -217,11 +259,24 @@ function spawnOne(url) {
   wrap.style.setProperty("--dy", `${(endY - startY).toFixed(2)}vh`);
   wrap.style.setProperty("--dur", `${LIFETIME_MS}ms`);
 
-  const img = document.createElement("img");
-  img.className = "float-emote-img";
-  img.src = url;
-  img.alt = "";
-  img.style.width = `${SIZE_PX}px`;
+  /* An image or a glyph — both get the same pulse, rotation
+     and drift, so the rest of this function does not care
+     which it is. A character is sized by font-size rather
+     than width, which is the only real difference. */
+  let img;
+
+  if (item.kind === "char") {
+    img = document.createElement("span");
+    img.className = "float-emote-img float-emote-char";
+    img.textContent = item.char;
+    img.style.fontSize = `${SIZE_PX}px`;
+  } else {
+    img = document.createElement("img");
+    img.className = "float-emote-img";
+    img.src = item.src;
+    img.alt = "";
+    img.style.width = `${SIZE_PX}px`;
+  }
 
   /* Each turns and breathes at its own rate, so a group that
      arrives together does not move in lockstep.
@@ -235,8 +290,8 @@ function spawnOne(url) {
   img.style.setProperty("--pulse", `${rand(0.7, 1.3)}s`);
 
   /* A broken image would otherwise float as an empty box for
-     the full thirty seconds. */
-  img.addEventListener("error", () => {
+     the full thirty seconds. Characters cannot fail to load. */
+  if (item.kind !== "char") img.addEventListener("error", () => {
     const i = live.indexOf(wrap);
     if (i !== -1) live.splice(i, 1);
     wrap.remove();
@@ -262,13 +317,17 @@ function spawnOne(url) {
  */
 export function maybeFloatEmotes(payload) {
   try {
-    const urls = emoteUrlsFromHtml(payload?.html);
-    if (!urls.length) return;
+    const items = emoteItemsFromHtml(payload?.html);
+    if (!items.length) return;
 
-    for (const url of urls) spawnOne(url);
+    for (const item of items) spawnOne(item);
+
+    const imgs = items.filter((i) => i.kind === "img").length;
+    const chars = items.length - imgs;
 
     console.log(
-      `[Overlay] floating ${urls.length} emote(s) from ${payload?.username}`
+      `[Overlay] floating ${items.length} from ${payload?.username}` +
+      ` (${imgs} emote, ${chars} emoji)`
     );
   } catch (err) {
     /* Decoration must never take the message down with it. */

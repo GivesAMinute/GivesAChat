@@ -148,6 +148,19 @@
       border-radius: 6px;
     }
 
+    /* ---------------------------------------------------------
+       A Unicode emoji floating as a glyph rather than an image.
+       Sized by font-size, and given an emoji font stack so OBS
+       draws colour emoji rather than hollow outlines.
+    --------------------------------------------------------- */
+    .float-emote-char {
+      font-family: "Apple Color Emoji", "Segoe UI Emoji",
+                   "Noto Color Emoji", sans-serif;
+      line-height: 1;
+      white-space: nowrap;
+      user-select: none;
+    }
+
     .float-emote-out {
       opacity: 0 !important;
       transition: opacity 600ms ease-out;
@@ -156,6 +169,6 @@
 </head>
 <body>
   <!-- The layer is created by the script; nothing to mark up. -->
-  <script type="module" src="/overlay/floaties/main.js?v=7"></script>
+  <script type="module" src="/overlay/floaties/main.js?v=8"></script>
 </body>
 </html>

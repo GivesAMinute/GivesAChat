@@ -298,8 +298,27 @@ function beamBadgesToRoles(badges) {
    the bug being fixed. Allowing it now costs nothing and means
    the switchover needs no code change.
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   ⭐ gstatic.com IS WHERE STANDARD EMOJI LIVE.
+
+   ggpht.com was added when YouTube's CUSTOM emoji rendered as
+   their own names. It fixed those and left a second, quieter
+   hole: YouTube's ordinary emoji — everything under PEOPLE,
+   NATURE, FOOD, TRAVEL and the rest of the picker — are
+   relayed as Noto images on fonts.gstatic.com, which this
+   list rejected.
+
+   The symptom was worse than the first one. A rejected emote
+   falls back to its NAME, and these arrive without one, so
+   `cleanName(...) || ""` produced an empty string: the emoji
+   did not render wrongly, it vanished with no trace in the
+   message at all. Only the top row of the picker worked, and
+   nothing said why.
+
+   Google-owned and serving static font and emoji assets.
+--------------------------------------------------------- */
 const RELAYED_EMOTE_HOST =
-  /^https:\/\/(?:[a-z0-9-]+\.)*(?:supabase\.co|vpzone\.tv|beamstream\.gg|kick\.com|twitch\.tv|jtvnw\.net|ytimg\.com|ggpht\.com|googleusercontent\.com|pilled\.net|giphy\.com|tenor\.com|razo\.tv)\/[^"'<>\s]*$/i;
+  /^https:\/\/(?:[a-z0-9-]+\.)*(?:supabase\.co|vpzone\.tv|beamstream\.gg|kick\.com|twitch\.tv|jtvnw\.net|ytimg\.com|ggpht\.com|googleusercontent\.com|gstatic\.com|pilled\.net|giphy\.com|tenor\.com|razo\.tv)\/[^"'<>\s]*$/i;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -444,7 +463,22 @@ export function deltaToHtml(ops, platform = null) {
             "[BEAM] relayed emote from an unexpected host:",
             String(insert.url).slice(0, 120)
           );
-          return sanitizeHtml(cleanName(insert.name) || "");
+
+          /* ⚠️ A nameless rejected emote used to return "" and
+             disappear without trace — which is how the gstatic
+             emoji went missing for so long. Say so loudly
+             instead: the message still renders, but the gap is
+             reported rather than silent. */
+          const fallback = cleanName(insert.name);
+
+          if (!fallback) {
+            console.warn(
+              "[BEAM] ...and it has no name either — the emote is being DROPPED. " +
+              "If this host is legitimate it needs adding to RELAYED_EMOTE_HOST."
+            );
+          }
+
+          return sanitizeHtml(fallback || "");
         }
 
         const source = String(insert.source || "beam")
