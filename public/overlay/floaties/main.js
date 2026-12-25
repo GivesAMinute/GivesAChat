@@ -64,7 +64,79 @@ function startHeartbeat() {
   }, HEARTBEAT_MS);
 }
 
+/* ---------------------------------------------------------
+   ⭐ PAID STICKERS — channel.sticker_placed
+
+   A viewer spends Volts to place a sticker on the stream.
+   Velora's payload says WHERE (x/y as percentages) and FOR
+   HOW LONG — that is what was bought, so it is honoured
+   rather than restyled.
+
+   Rendered here because this source is the full uncropped
+   frame; the chat source is cropped to the lane column and
+   a sticker placed at 82%/76% would simply not exist on it.
+--------------------------------------------------------- */
+const STICKER_SIZES = { small: 120, medium: 200, large: 300 };
+
+function showSticker(d) {
+  if (!d?.assetUrl) return;
+
+  const host =
+    document.getElementById("floating-emote-layer") ||
+    (() => {
+      const el = document.createElement("div");
+      el.id = "floating-emote-layer";
+      document.body.appendChild(el);
+      return el;
+    })();
+
+  const wrap = document.createElement("div");
+  wrap.className = "velora-sticker";
+
+  /* Velora's x/y are percentages of the frame and describe the
+     CENTRE of the sticker, so the element is pulled back by
+     half its own size rather than hung from its corner. */
+  wrap.style.left = `${Math.max(0, Math.min(100, d.x))}%`;
+  wrap.style.top = `${Math.max(0, Math.min(100, d.y))}%`;
+
+  const img = document.createElement("img");
+  img.src = d.assetUrl;
+  img.alt = d.name || "";
+  img.style.width = `${STICKER_SIZES[d.size] || STICKER_SIZES.medium}px`;
+
+  wrap.appendChild(img);
+  host.appendChild(wrap);
+
+  /* The sticker's own sound, when the artwork does not carry
+     its own audio — the worker already decides that and sends
+     null rather than making this page work it out. */
+  if (d.soundUrl) {
+    try {
+      const audio = new Audio(d.soundUrl);
+      audio.volume = 0.8;
+      audio.play().catch(() => {});
+    } catch { /* a silent sticker is still a sticker */ }
+  }
+
+  const seconds = Number(d.seconds) || 6;
+
+  setTimeout(() => {
+    wrap.classList.add("velora-sticker-out");
+    setTimeout(() => wrap.remove(), 700);
+  }, seconds * 1000);
+
+  console.log(
+    `[Floaties] sticker "${d.name}" from ${d.displayName} ` +
+    `(${d.volts}V) at ${d.x}/${d.y} for ${seconds}s`
+  );
+}
+
 function handle(payload) {
+  if (payload?.type === "velora_sticker") {
+    showSticker(payload.data);
+    return;
+  }
+
   if (!payload || payload.type !== "chat") return;
 
   /* ⚠️ TWO PAYLOAD SHAPES, copied from websocket.js.

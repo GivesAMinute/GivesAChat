@@ -37,6 +37,7 @@ import {
   getAlertSamples,
   recordClaimTotal,
   getClaimLeaderboard,
+  getClaimLeaderboardRaw,
   recordClaim,
   getClaims
 } from "./veloraTokenStore.js";
@@ -2117,6 +2118,24 @@ export default {
        from a browser source.
     --------------------------------------------------------- */
     if (url.pathname === "/api/claims/leaderboard" && request.method === "GET") {
+      /* ?raw=1 — everything stored, unfiltered, including the
+         entries the "two or more" rule hides. The way to tell
+         "nothing is being recorded" from "recorded as zero".
+
+         Behind the ingest key: the public route returns names
+         and counts already announced on stream, but this one
+         exposes the internals. */
+      if (url.searchParams.get("raw") === "1") {
+        const auth = checkKey(request, url, env.INGEST_KEY);
+        if (!auth.ok) return unauthorized();
+
+        return json({
+          ok: true,
+          note: "unfiltered; count<2 is hidden from the public list",
+          board: await getClaimLeaderboardRaw(env)
+        }, 200);
+      }
+
       return new Response(JSON.stringify(await getClaimLeaderboard(env)), {
         headers: {
           "Content-Type": "application/json",
@@ -2693,7 +2712,8 @@ export default {
         "channel.subscription.gift",
         "channel.volts",
         "channel.raid",
-        "channel.stream_alert"
+        "channel.stream_alert",
+        "channel.sticker_placed"
       ];
 
       const rawText = JSON.stringify(veloraEvent?.data ?? {});

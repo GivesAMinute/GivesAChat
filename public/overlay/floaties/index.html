@@ -82,6 +82,34 @@
       to   { transform: scale(1.15) rotate(var(--rot, 15deg)); }
     }
 
+    /* ---------------------------------------------------------
+       Paid stickers. Positioned by Velora's own x/y, which are
+       percentages describing the sticker's CENTRE — hence the
+       -50%/-50% pull-back.
+    --------------------------------------------------------- */
+    .velora-sticker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      animation: stickerIn 450ms cubic-bezier(.17,.89,.32,1.28) both;
+    }
+
+    .velora-sticker img {
+      display: block;
+      height: auto;
+      filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.6));
+    }
+
+    @keyframes stickerIn {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+      70%  { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .velora-sticker-out {
+      opacity: 0;
+      transition: opacity 700ms ease-out;
+    }
+
     .float-emote-out {
       opacity: 0 !important;
       transition: opacity 600ms ease-out;
@@ -90,6 +118,6 @@
 </head>
 <body>
   <!-- The layer is created by the script; nothing to mark up. -->
-  <script type="module" src="/overlay/floaties/main.js?v=3"></script>
+  <script type="module" src="/overlay/floaties/main.js?v=4"></script>
 </body>
 </html>

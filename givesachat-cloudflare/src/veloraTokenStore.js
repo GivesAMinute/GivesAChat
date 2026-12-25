@@ -209,20 +209,61 @@ export class VeloraTokenStore {
         /* Case-insensitive key so "net-TV" and "net-tv" are one
            person, while the display name keeps its real casing. */
         const key = String(c.username).toLowerCase();
-        const prev = place[key] || { count: 0 };
+        const prev = place[key] || {};
 
+        /* ---------------------------------------------------------
+           ⭐ TWO SOURCES FOR THE NUMBER, because Velora's is not
+              always there.
+
+           lifetime  counts.lifetime from the redemption — the
+                     true all-time total, and worth far more than
+                     anything we can derive, since it is correct
+                     on the very first claim we see.
+
+           seen      our own tally of claims observed here.
+
+           The leaderboard was empty after a real stream because
+           counts.lifetime came through null — an earlier tail had
+           already shown "[CLAIM] … counts=null" — so every entry
+           recorded as 0 and the "two or more" filter dropped the
+           lot. A board that can only work when an optional field
+           is present is a board that silently does not work.
+
+           So the count is whichever is higher. With the lifetime
+           present it is exact immediately; without it the board
+           still builds, just from the moment we started watching.
+        --------------------------------------------------------- */
         const incoming = Number(c.times);
-        const count = Number.isFinite(incoming) && incoming > 0 ? incoming : 0;
+        const lifetime = Math.max(
+          Number(prev.lifetime) || 0,
+          Number.isFinite(incoming) && incoming > 0 ? incoming : 0
+        );
+
+        const seen = (Number(prev.seen) || 0) + 1;
 
         place[key] = {
           username: c.username,
-          count: Math.max(prev.count || 0, count),
+          lifetime,
+          seen,
+          count: Math.max(lifetime, seen),
           avatar: c.avatar || prev.avatar || null,
           at: Date.now()
         };
 
         await this.storage.put("claim-leaderboard", board);
         return new Response("ok");
+      }
+
+      /* Unfiltered, for working out why the board is empty:
+         entries with count 0 mean claims ARE being recorded and
+         the counts are missing, while nothing at all means the
+         hook never ran. The filtered list cannot tell those
+         apart. */
+      if (url.pathname.endsWith("/leaderboard/raw")) {
+        const board = (await this.storage.get("claim-leaderboard")) || {};
+        return new Response(JSON.stringify(board, null, 2), {
+          headers: { "Content-Type": "application/json" }
+        });
       }
 
       if (url.pathname.endsWith("/leaderboard/list")) {
@@ -464,6 +505,16 @@ export async function recordClaimTotal(env, entry) {
     });
   } catch (err) {
     console.warn("[LEADERBOARD] record failed:", err?.message || err);
+  }
+}
+
+export async function getClaimLeaderboardRaw(env) {
+  try {
+    const id = env.VeloraTokenStore.idFromName("velora-tokens");
+    const res = await env.VeloraTokenStore.get(id).fetch("https://do/leaderboard/raw");
+    return await res.json();
+  } catch {
+    return {};
   }
 }
 

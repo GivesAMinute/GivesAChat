@@ -497,6 +497,70 @@ export async function transformVeloraEvent(event, payload, env) {
       };
     }
 
+    /* ---------------------------------------------------------
+       ⭐ PAID STICKERS — channel.sticker_placed
+
+       A viewer spends Volts to put a sticker on the stream.
+       Dale-Bold sent "GivesAMinuteTrippy" for 25V and nothing
+       happened, because this event was never handled: it is
+       not channel.volts, it fell through to [VELORA UNMAPPED],
+       and the worker relayed nothing.
+
+       Payload confirmed from Velora's own event catalogue
+       rather than guessed — the entry is collapsed on the
+       docs page and had to be opened to read it:
+
+         sender   { username, displayName, avatarUrl }
+         sticker  { name, assetUrl, soundUrl, type,
+                    isEmote, emoteCode, hasEmbeddedAudio }
+         placement { position, x, y, size }   x/y are PERCENT
+         displayDuration  seconds
+         volts
+
+       ⚠️ VELORA SAYS WHERE AND FOR HOW LONG. The placement and
+       duration are the viewer's purchase, not decoration we
+       get to choose, so they are passed straight through and
+       the overlay honours them.
+    --------------------------------------------------------- */
+    if (event === "channel.sticker_placed") {
+      const sticker = data.sticker || {};
+      const sender = data.sender || data.user || {};
+      const placement = data.placement || {};
+
+      /* Nothing to draw without artwork. */
+      if (!sticker.assetUrl) {
+        console.warn("[VELORA] sticker_placed with no assetUrl — ignored");
+        return null;
+      }
+
+      return {
+        type: "velora_sticker",
+        platform: "velora",
+        data: {
+          name: sticker.name || "sticker",
+          assetUrl: sticker.assetUrl,
+
+          /* hasEmbeddedAudio means the asset plays its own
+             sound; playing soundUrl as well would double it. */
+          soundUrl: sticker.hasEmbeddedAudio ? null : (sticker.soundUrl || null),
+
+          displayName: sender.displayName || sender.username || null,
+          avatarUrl: sender.avatarUrl || null,
+
+          x: Number.isFinite(Number(placement.x)) ? Number(placement.x) : 50,
+          y: Number.isFinite(Number(placement.y)) ? Number(placement.y) : 50,
+          size: placement.size || "medium",
+
+          /* Capped: this sits on the stream, and a malformed
+             or very large value should not park artwork on
+             the frame indefinitely. */
+          seconds: Math.min(60, Math.max(2, Number(data.displayDuration) || 6)),
+
+          volts: Number(data.volts) || 0
+        }
+      };
+    }
+
     // ⭐ STREAM ALERTS — FIXED (restores stripped‑back chat card)
     const alertEvents = [
       "channel.follow",
