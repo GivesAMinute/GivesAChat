@@ -26,28 +26,26 @@
 --------------------------------------------------------- */
 
 /* ---------------------------------------------------------
-   ⭐ THESE TWO HAVE TO MOVE TOGETHER.
+   ⭐ NO PRACTICAL LIMIT — this is a runaway guard, not a cap.
 
-   MAX_PER_MESSAGE is what Benon asked to raise — ten emotes
-   from one message. But the total cap is what decides how
-   many are actually ON SCREEN: leave it at six and a
-   ten-emote message spawns ten, immediately evicts four, and
-   the request quietly does nothing.
+   The cap was 12, and when several people reacted at once the
+   later emotes silently evicted the earlier ones: a burst of
+   twenty showed as twelve and the rest just vanished.
 
-   So the ceiling goes up with it. Twelve rather than exactly
-   ten, so a second message arriving while the first is still
-   drifting can add a couple without instantly cannibalising
-   it — at ten they would trade one-for-one.
+   80 is high enough never to be reached by chat and low
+   enough that a loop or a flood cannot put thousands of
+   animated images on the compositor and take OBS down with
+   it. If it is ever hit, something is wrong rather than
+   popular.
 --------------------------------------------------------- */
-const MAX_FLOATING = 12;
+const MAX_FLOATING = 80;
 
 const LIFETIME_MS = 30000;
 
-/* A single message can now fill the screen on its own, which
-   is the point — someone spamming ten emotes in one line gets
-   ten floating. See the note above on why the ceiling moved
-   with it. */
-const MAX_PER_MESSAGE = 10;
+/* A single message floats everything it contains. Velora caps
+   how many emotes fit in one message long before this
+   matters. */
+const MAX_PER_MESSAGE = 25;
 
 const SIZE_PX = 90;
 
@@ -60,6 +58,46 @@ const LAYER_Z = 99998;
 
 let layer = null;
 const live = [];   // oldest first
+
+/* ---------------------------------------------------------
+   ⭐ A SHUFFLED GRID, NOT RANDOM COORDINATES.
+
+   Each emote used to take an independent uniform random
+   position, which sounds evenly spread and is not: random
+   points clump. Post five at once and three land in the same
+   corner while half the frame stays empty — exactly what
+   Benon saw.
+
+   Instead the canvas is divided into cells, the cells are
+   shuffled, and each emote takes the next one and jitters
+   inside it. Consecutive spawns therefore cannot share a cell
+   until every other cell has been used, which spreads them
+   left, right, up and down by construction rather than by
+   luck. The jitter keeps it from looking like a grid.
+
+   15 cells across 5 x 3 — more columns than rows because the
+   frame is wider than it is tall.
+--------------------------------------------------------- */
+const GRID_COLS = 5;
+const GRID_ROWS = 3;
+
+let cellBag = [];
+
+function nextCell() {
+  if (!cellBag.length) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      for (let r = 0; r < GRID_ROWS; r++) cellBag.push([c, r]);
+    }
+
+    // Fisher-Yates, so the refilled bag is in a new order.
+    for (let i = cellBag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cellBag[i], cellBag[j]] = [cellBag[j], cellBag[i]];
+    }
+  }
+
+  return cellBag.pop();
+}
 
 function ensureLayer() {
   if (layer && layer.isConnected) return layer;
@@ -141,8 +179,21 @@ function spawnOne(url) {
   const X_MIN = 4, X_MAX = 90;   // % — right edge leaves room for the emote
   const Y_MIN = 4, Y_MAX = 86;
 
-  const startX = rand(X_MIN, X_MAX);
-  const startY = rand(Y_MIN, Y_MAX);
+  /* Start from the next cell in the shuffled bag, jittered
+     inside it so the grid never shows. */
+  const [col, row] = nextCell();
+
+  const cellW = (X_MAX - X_MIN) / GRID_COLS;
+  const cellH = (Y_MAX - Y_MIN) / GRID_ROWS;
+
+  /* 0.15-0.85 of the cell: away from the edges, so two emotes
+     in neighbouring cells cannot end up touching. */
+  const startX = X_MIN + cellW * (col + rand(0.15, 0.85));
+  const startY = Y_MIN + cellH * (row + rand(0.15, 0.85));
+
+  /* The destination stays a free draw. Spreading the STARTS is
+     what stops the clumping; forcing the ends onto the grid
+     too would make every path look parallel. */
   const endX = rand(X_MIN, X_MAX);
   const endY = rand(Y_MIN, Y_MAX);
 
