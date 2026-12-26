@@ -22,6 +22,48 @@ const MAX_SAMPLES = 40;
    is visibly a fallback in /leaderboard/raw rather than
    something that looks like an id.
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   ⭐ HOW MANY BARS THE CHART GETS.
+
+   The real history is 14 people on 1st and 19 on 2nd — the
+   preview mock had a handful, which is why nothing about the
+   layout anticipated this. Across 80% of 1920 that is about
+   110px per bar with a name under each, and the tail is all
+   2s and 3s.
+
+   Ten is where the bars stay wide enough to read and the chart
+   still says something: on 1st that spans 53 down to 3, which
+   is the actual contest. Applied in the store rather than the
+   overlay so every surface agrees on what the board IS.
+--------------------------------------------------------- */
+const BOARD_SIZE = 10;
+
+/* ---------------------------------------------------------
+   ⭐ NOT REAL CLAIMERS.
+
+   TestAccountOnly has 2 firsts and 1 second from testing, which
+   is enough to clear the "two or more" filter and draw a bar on
+   stream next to people with a genuine 53.
+
+   Matched on the account's userId as well as the name: the name
+   is what is readable here, the id is what survives a rename.
+   Both, because either alone has a failure mode — the id list
+   needs updating if a test account is recreated, and the name
+   list breaks the moment someone renames.
+--------------------------------------------------------- */
+const EXCLUDED_USER_IDS = new Set([
+  "037ed60d-fd10-4a84-95cb-ab6293538270"   // TestAccountOnly
+]);
+
+const EXCLUDED_NAMES = new Set(["testaccountonly"]);
+
+function isExcludedFromBoard(entry) {
+  if (entry?.userId && EXCLUDED_USER_IDS.has(String(entry.userId))) return true;
+
+  const name = String(entry?.username || "").trim().toLowerCase();
+  return name !== "" && EXCLUDED_NAMES.has(name);
+}
+
 function claimKey(entry) {
   if (entry?.userId) return `id:${String(entry.userId)}`;
   return `name:${String(entry?.username || "").toLowerCase()}`;
@@ -524,7 +566,9 @@ export class VeloraTokenStore {
         const rank = (place) =>
           Object.values(board[place] || {})
             .filter((e) => (e.count || 0) >= 2)
-            .sort((a, b) => b.count - a.count || a.username.localeCompare(b.username));
+            .filter((e) => !isExcludedFromBoard(e))
+            .sort((a, b) => b.count - a.count || a.username.localeCompare(b.username))
+            .slice(0, BOARD_SIZE);
 
         return new Response(
           JSON.stringify({ "1st": rank("1st"), "2nd": rank("2nd") }),
