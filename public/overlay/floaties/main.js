@@ -1,30 +1,23 @@
 // public/overlay/floaties/main.js
 
 /* ---------------------------------------------------------
-   ⭐ FLOATING EMOTES — its own browser source.
+   ⭐ FLOATING EMOTES + PAID STICKERS — its own browser source.
 
-   Why this page exists at all: the chat overlay is a full
-   1920x1080 page, but Benon CROPS that source in OBS down to
-   the ~700px lane column so he can park it left or right. OBS
-   crops the rendered output, so anything this effect drew
-   outside that column would be cut away and never reach the
-   stream.
+   Why this page exists: the chat overlay is a full 1920x1080
+   page, but the chat source is CROPPED in OBS down to the
+   ~700px lane column so it can sit left or right. OBS crops
+   the rendered output, so anything drawn outside that column
+   never reaches the stream.
 
-   The first version hooked into the chat renderer on the
-   assumption the source was uncropped. It would have worked
-   on a desk and failed silently on air.
-
-   So the effect gets a source of its own: full canvas, no
+   So the full-frame effects get a source of their own: no
    crop, nothing else in it. Add it in OBS at 1920x1080,
-   position 0,0, and leave it alone — the chat source keeps
-   moving side to side without affecting this.
+   position 0,0, and leave it alone.
 
    ⚠️ DELIBERATELY ITS OWN SOCKET, not an import of
-   modules/websocket.js. That module renders — it builds chat
-   rows, reward cards and alerts into a container this page
-   does not have. Reaching for it would drag the whole lane in
-   behind it. The ~40 lines below are the only part this page
-   needs.
+   modules/websocket.js. That module renders — chat rows,
+   reward cards, alerts — into a container this page does not
+   have. Reaching for it would drag the whole lane in behind
+   it. The handful of lines below are all this page needs.
 --------------------------------------------------------- */
 
 import { maybeFloatEmotes } from "/overlay/chat/modules/floatingEmotes.js";
@@ -50,52 +43,35 @@ function withKey(url) {
   return key ? `${url}?key=${encodeURIComponent(key)}` : url;
 }
 
-function stopHeartbeat() {
-  if (heartbeat) clearInterval(heartbeat);
-  heartbeat = null;
-}
-
-function startHeartbeat() {
-  stopHeartbeat();
-  heartbeat = setInterval(() => {
-    try {
-      if (socket?.readyState === WebSocket.OPEN) socket.send("ping");
-    } catch { /* the close handler will deal with it */ }
-  }, HEARTBEAT_MS);
-}
-
 /* ---------------------------------------------------------
    ⭐ PAID STICKERS — channel.sticker_placed
 
    A viewer spends Volts to place a sticker on the stream.
-   Velora's payload says WHERE (x/y as percentages) and FOR
-   HOW LONG — that is what was bought, so it is honoured
-   rather than restyled.
-
-   Rendered here because this source is the full uncropped
-   frame; the chat source is cropped to the lane column and
-   a sticker placed at 82%/76% would simply not exist on it.
+   Velora's payload says WHERE (x/y as percentages of the
+   frame) and FOR HOW LONG — that is what was bought, so it is
+   honoured rather than restyled.
 --------------------------------------------------------- */
 const STICKER_SIZES = { small: 120, medium: 200, large: 300 };
+
+function emoteLayer() {
+  const existing = document.getElementById("floating-emote-layer");
+  if (existing) return existing;
+
+  const el = document.createElement("div");
+  el.id = "floating-emote-layer";
+  document.body.appendChild(el);
+  return el;
+}
 
 function showSticker(d) {
   if (!d?.assetUrl) return;
 
-  const host =
-    document.getElementById("floating-emote-layer") ||
-    (() => {
-      const el = document.createElement("div");
-      el.id = "floating-emote-layer";
-      document.body.appendChild(el);
-      return el;
-    })();
-
   const wrap = document.createElement("div");
   wrap.className = "velora-sticker";
 
-  /* Velora's x/y are percentages of the frame and describe the
-     CENTRE of the sticker, so the element is pulled back by
-     half its own size rather than hung from its corner. */
+  /* x/y describe the CENTRE of the sticker, so the element is
+     pulled back by half its own size in CSS rather than hung
+     from its corner. */
   wrap.style.left = `${Math.max(0, Math.min(100, d.x))}%`;
   wrap.style.top = `${Math.max(0, Math.min(100, d.y))}%`;
 
@@ -105,11 +81,11 @@ function showSticker(d) {
   img.style.width = `${STICKER_SIZES[d.size] || STICKER_SIZES.medium}px`;
 
   wrap.appendChild(img);
-  host.appendChild(wrap);
+  emoteLayer().appendChild(wrap);
 
   /* The sticker's own sound, when the artwork does not carry
-     its own audio — the worker already decides that and sends
-     null rather than making this page work it out. */
+     its own audio — the worker decides that and sends null
+     rather than making this page work it out. */
   if (d.soundUrl) {
     try {
       const audio = new Audio(d.soundUrl);
@@ -137,14 +113,14 @@ function handle(payload) {
     return;
   }
 
-  if (!payload || payload.type !== "chat") return;
+  if (payload?.type !== "chat") return;
 
-  /* ⚠️ TWO PAYLOAD SHAPES, copied from websocket.js.
+  /* ⚠️ TWO PAYLOAD SHAPES, matching websocket.js.
 
      Velora and other flat payloads arrive as-is; Beam-relayed
      platforms nest everything under .data. Flattening the
      wrong one gives a message with no html at all, and the
-     effect would simply never fire for half the platforms. */
+     effect would never fire for half the platforms. */
   const msg =
     !payload.data || payload.platform === "velora"
       ? payload
@@ -153,51 +129,37 @@ function handle(payload) {
   maybeFloatEmotes(msg);
 }
 
+/* ---------------------------------------------------------
+   Socket
+--------------------------------------------------------- */
+function stopHeartbeat() {
+  if (heartbeat) clearInterval(heartbeat);
+  heartbeat = null;
+}
+
+function startHeartbeat() {
+  stopHeartbeat();
+  heartbeat = setInterval(() => {
+    try {
+      if (socket?.readyState === WebSocket.OPEN) socket.send("ping");
+    } catch { /* the close handler deals with it */ }
+  }, HEARTBEAT_MS);
+}
+
 function connect() {
+  /* ⚠️ Guard against a second socket.
+
+     An earlier version of this file ended up calling connect()
+     several times, which opened several sockets — every
+     message then arrived more than once and each emote floated
+     twice. One connection, always. */
+  if (socket && socket.readyState <= WebSocket.OPEN) return;
+
   try {
     socket = new WebSocket(withKey(WS_URL));
   } catch (err) {
     console.warn("[Floaties] could not open socket:", err);
-    return re/* ---------------------------------------------------------
-   ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
-
-   Emotes are placed as a percentage of the viewport, so if
-   the browser source is not 1920x1080 they will be spread
-   perfectly across whatever box it actually is — and if that
-   box is smaller and centred in the scene, they look stuck in
-   the middle no matter how good the spread is.
-
-   Logged on every load so the question "is it the placement
-   or the source size" can be answered by looking rather than
-   by reasoning about percentages.
---------------------------------------------------------- */
-console.log(
-  `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
-  (window.innerWidth === 1920 && window.innerHeight === 1080
-    ? " ✓"
-    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
-);
-
-/* ---------------------------------------------------------
-   ?bounds=1 — draw the page's real edges.
-
-   A frame and four corner blocks at the true extremes of the
-   viewport. If they do not sit on the corners of your scene,
-   the source is the problem and no amount of spreading will
-   fix it.
---------------------------------------------------------- */
-if (new URLSearchParams(location.search).get("bounds") === "1") {
-  const box = document.createElement("div");
-  box.id = "bounds-check";
-  box.innerHTML =
-    '<span class="bc tl"></span><span class="bc tr"></span>' +
-    '<span class="bc bl"></span><span class="bc br"></span>' +
-    `<span class="bc-label">${window.innerWidth} x ${window.innerHeight}</span>`;
-  document.body.appendChild(box);
-  console.log("[Floaties] bounds overlay on");
-}
-
-connect();
+    return reconnect();
   }
 
   socket.addEventListener("open", () => {
@@ -237,91 +199,13 @@ function reconnect() {
    chat overlay needed after the iPad kept dropping out. */
 for (const evt of ["online", "pageshow"]) {
   window.addEventListener(evt, () => {
-    if (!socket || socket.readyState > WebSocket.OPEN) re/* ---------------------------------------------------------
-   ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
-
-   Emotes are placed as a percentage of the viewport, so if
-   the browser source is not 1920x1080 they will be spread
-   perfectly across whatever box it actually is — and if that
-   box is smaller and centred in the scene, they look stuck in
-   the middle no matter how good the spread is.
-
-   Logged on every load so the question "is it the placement
-   or the source size" can be answered by looking rather than
-   by reasoning about percentages.
---------------------------------------------------------- */
-console.log(
-  `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
-  (window.innerWidth === 1920 && window.innerHeight === 1080
-    ? " ✓"
-    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
-);
-
-/* ---------------------------------------------------------
-   ?bounds=1 — draw the page's real edges.
-
-   A frame and four corner blocks at the true extremes of the
-   viewport. If they do not sit on the corners of your scene,
-   the source is the problem and no amount of spreading will
-   fix it.
---------------------------------------------------------- */
-if (new URLSearchParams(location.search).get("bounds") === "1") {
-  const box = document.createElement("div");
-  box.id = "bounds-check";
-  box.innerHTML =
-    '<span class="bc tl"></span><span class="bc tr"></span>' +
-    '<span class="bc bl"></span><span class="bc br"></span>' +
-    `<span class="bc-label">${window.innerWidth} x ${window.innerHeight}</span>`;
-  document.body.appendChild(box);
-  console.log("[Floaties] bounds overlay on");
-}
-
-connect();
+    if (!socket || socket.readyState > WebSocket.OPEN) reconnect();
   });
 }
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && (!socket || socket.readyState > WebSocket.OPEN)) {
-    re/* ---------------------------------------------------------
-   ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
-
-   Emotes are placed as a percentage of the viewport, so if
-   the browser source is not 1920x1080 they will be spread
-   perfectly across whatever box it actually is — and if that
-   box is smaller and centred in the scene, they look stuck in
-   the middle no matter how good the spread is.
-
-   Logged on every load so the question "is it the placement
-   or the source size" can be answered by looking rather than
-   by reasoning about percentages.
---------------------------------------------------------- */
-console.log(
-  `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
-  (window.innerWidth === 1920 && window.innerHeight === 1080
-    ? " ✓"
-    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
-);
-
-/* ---------------------------------------------------------
-   ?bounds=1 — draw the page's real edges.
-
-   A frame and four corner blocks at the true extremes of the
-   viewport. If they do not sit on the corners of your scene,
-   the source is the problem and no amount of spreading will
-   fix it.
---------------------------------------------------------- */
-if (new URLSearchParams(location.search).get("bounds") === "1") {
-  const box = document.createElement("div");
-  box.id = "bounds-check";
-  box.innerHTML =
-    '<span class="bc tl"></span><span class="bc tr"></span>' +
-    '<span class="bc bl"></span><span class="bc br"></span>' +
-    `<span class="bc-label">${window.innerWidth} x ${window.innerHeight}</span>`;
-  document.body.appendChild(box);
-  console.log("[Floaties] bounds overlay on");
-}
-
-connect();
+    reconnect();
   }
 });
 
@@ -329,14 +213,11 @@ connect();
    ⭐ WHAT THIS PAGE THINKS THE CANVAS IS.
 
    Emotes are placed as a percentage of the viewport, so if
-   the browser source is not 1920x1080 they will be spread
+   the browser source is not 1920x1080 they are spread
    perfectly across whatever box it actually is — and if that
    box is smaller and centred in the scene, they look stuck in
-   the middle no matter how good the spread is.
-
-   Logged on every load so the question "is it the placement
-   or the source size" can be answered by looking rather than
-   by reasoning about percentages.
+   the middle however good the spread is. That is exactly what
+   happened with an 800x600 source scaled to fit.
 --------------------------------------------------------- */
 console.log(
   `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
@@ -345,14 +226,9 @@ console.log(
     : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
 );
 
-/* ---------------------------------------------------------
-   ?bounds=1 — draw the page's real edges.
-
-   A frame and four corner blocks at the true extremes of the
-   viewport. If they do not sit on the corners of your scene,
-   the source is the problem and no amount of spreading will
-   fix it.
---------------------------------------------------------- */
+/* ?bounds=1 — draw the page's real edges. If the corners do
+   not sit on the corners of your scene, the source is the
+   problem and no amount of spreading will fix it. */
 if (new URLSearchParams(location.search).get("bounds") === "1") {
   const box = document.createElement("div");
   box.id = "bounds-check";
@@ -367,11 +243,10 @@ if (new URLSearchParams(location.search).get("bounds") === "1") {
 connect();
 
 /* ---------------------------------------------------------
-   Preview, for judging the look without waiting for chat:
-
+   Preview without waiting for chat:
      /overlay/floaties/?key=...&demo=1
 
-   Query string only — nothing on the wire can trigger it.
+   Query string only, so nothing on the wire can trigger it.
 --------------------------------------------------------- */
 if (new URLSearchParams(location.search).get("demo") === "1") {
   const DEMO = "https://cdn.7tv.app/emote/60aeab8df6a2c3b332d21139/4x.webp";
