@@ -36,7 +36,7 @@
 --------------------------------------------------------- */
 import { maybeFloatEmotes } from "/overlay/chat/modules/floatingEmotes.js?v=2";
 
-const BUILD = "v127";
+const BUILD = "v128";
 
 const WS_URL ="wss://givesachat-cloudflare.benonkoebsch.workers.dev/ws/chat";
 
@@ -81,12 +81,57 @@ const STICKER_SIZES = { small: 120, medium: 200, large: 300 };
    Keep the two lists in step. If you only update one, update
    this one — it wins.
 --------------------------------------------------------- */
-const KNOWN_BOTS = new Set(["capweinerscupgame"]);
+/* ⭐ Matched as a SUBSTRING of a stripped name, not as an exact
+   value. An exact match on `username` was already in place and
+   was visibly firing in the console while emotes kept floating
+   — so the thing that floats arrives under some other spelling
+   or in some other field. Rather than guess which, this
+   flattens anything name-shaped in the payload, strips it to
+   letters and digits, and looks for the fragment. */
+const BOT_FRAGMENTS = ["capweinerscup"];
+
+/* Every field a sender's name has ever turned up in across
+   Velora, the Beam relay and the socket transform. Cheap to
+   over-cover; expensive to miss one. */
+const NAME_FIELDS = [
+  "username", "displayName", "display_name", "name",
+  "author", "sender", "nick", "user"
+];
+
+function namesIn(msg) {
+  const out = [];
+  if (!msg || typeof msg !== "object") return out;
+
+  for (const field of NAME_FIELDS) {
+    const v = msg[field];
+    if (typeof v === "string") out.push(v);
+    /* `user` and `author` are sometimes an object with the name
+       inside it rather than the name itself. */
+    else if (v && typeof v === "object") {
+      for (const inner of NAME_FIELDS) {
+        if (typeof v[inner] === "string") out.push(v[inner]);
+      }
+    }
+  }
+  return out;
+}
+
+function strip(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
 
 function isBotSender(msg) {
   if (msg?.isBot === true) return true;
-  const name = String(msg?.username || "").trim().toLowerCase();
-  return name !== "" && KNOWN_BOTS.has(name);
+  if (msg?.bot === true) return true;
+
+  for (const raw of namesIn(msg)) {
+    const name = strip(raw);
+    if (!name) continue;
+    for (const frag of BOT_FRAGMENTS) {
+      if (name.includes(frag)) return true;
+    }
+  }
+  return false;
 }
 
 function emoteLayer() {
@@ -163,9 +208,28 @@ function handle(payload) {
       : { platform: payload.platform, ...payload.data };
 
   if (isBotSender(msg)) {
-    console.log(`[Floaties ${BUILD}] bot — not floating (${msg?.username})`);
+    console.log(
+      `[Floaties ${BUILD}] bot — not floating (${namesIn(msg).join(" / ")})`
+    );
     return;
   }
+
+  /* ⭐ Name everything that gets through.
+
+     The bot block has fired correctly in the console while
+     emotes carried on floating, which means something is
+     reaching this line that we have not identified. This logs
+     the full identity of every message that passes, so the next
+     stray float names its own sender instead of needing another
+     round of guessing. Drop it once the cause is known. */
+  console.log(
+    `[Floaties ${BUILD}] passing to float:`,
+    JSON.stringify({
+      platform: msg?.platform,
+      isBot: msg?.isBot,
+      names: namesIn(msg)
+    })
+  );
 
   maybeFloatEmotes(msg);
 }
