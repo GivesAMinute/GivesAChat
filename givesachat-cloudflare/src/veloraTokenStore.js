@@ -241,17 +241,93 @@ export class VeloraTokenStore {
 
         const seen = (Number(prev.seen) || 0) + 1;
 
+        /* ---------------------------------------------------------
+           ⭐ baseline + seen, NOT max(baseline, seen).
+
+           The seeded figure is history we were not here for, and
+           the tally is what we have watched since — so they ADD.
+
+           Getting this wrong is subtle and would look fine for
+           weeks: seed net-TV at 17, and with a max() the next
+           claim gives seen=1, max(17,1) = 17. The number would
+           sit frozen at 17 claim after claim, and the moment
+           anyone noticed would be long after the cause.
+        --------------------------------------------------------- */
+        const baseline = Number(prev.baseline) || 0;
+
         place[key] = {
           username: c.username,
+          baseline,
           lifetime,
           seen,
-          count: Math.max(lifetime, seen),
+          count: Math.max(lifetime, baseline + seen),
           avatar: c.avatar || prev.avatar || null,
           at: Date.now()
         };
 
         await this.storage.put("claim-leaderboard", board);
         return new Response("ok");
+      }
+
+      /* -----------------------------------------------------
+         ⭐ SEED — history from before we were counting.
+
+         counts.lifetime arrives null on every claim observed,
+         so the board can only count from the day it was
+         switched on. This writes the figures that came before
+         as a BASELINE, and the live tally adds to it.
+
+         Body: { "1st": { "net-TV": 17 }, "2nd": { ... } }
+         or   { "1st": { "net-TV": { "count": 17, "avatar": "https://..." } } }
+
+         Idempotent: it SETS the baseline rather than adding to
+         it, so running the same seed twice is harmless. That
+         matters because the obvious alternative — adding —
+         would silently double everyone on a re-run, and a
+         leaderboard that is quietly wrong is worse than one
+         that is obviously empty.
+      ----------------------------------------------------- */
+      if (url.pathname.endsWith("/leaderboard/seed")) {
+        const body = await request.json();
+        const board = (await this.storage.get("claim-leaderboard")) || {};
+
+        let written = 0;
+
+        for (const p of ["1st", "2nd"]) {
+          const rows = body?.[p];
+          if (!rows || typeof rows !== "object") continue;
+
+          const place = (board[p] ||= {});
+
+          for (const [username, raw] of Object.entries(rows)) {
+            const value = typeof raw === "object" && raw !== null ? raw : { count: raw };
+            const baseline = Number(value.count);
+
+            if (!Number.isFinite(baseline) || baseline < 0) continue;
+
+            const key = username.toLowerCase();
+            const prev = place[key] || {};
+            const seen = Number(prev.seen) || 0;
+            const lifetime = Number(prev.lifetime) || 0;
+
+            place[key] = {
+              username,                     // seeded casing wins — it is hand-entered
+              baseline,
+              lifetime,
+              seen,
+              count: Math.max(lifetime, baseline + seen),
+              avatar: value.avatar || prev.avatar || null,
+              at: prev.at || Date.now()
+            };
+
+            written++;
+          }
+        }
+
+        await this.storage.put("claim-leaderboard", board);
+        return new Response(JSON.stringify({ ok: true, written }), {
+          headers: { "Content-Type": "application/json" }
+        });
       }
 
       /* Unfiltered, for working out why the board is empty:
@@ -526,4 +602,14 @@ export async function getClaimLeaderboard(env) {
   } catch {
     return { "1st": [], "2nd": [] };
   }
+}
+
+/* Seed historical claim totals. See /leaderboard/seed. */
+export async function seedClaimLeaderboard(env, body) {
+  const id = env.VeloraTokenStore.idFromName("velora-tokens");
+  const res = await env.VeloraTokenStore.get(id).fetch("https://do/leaderboard/seed", {
+    method: "POST",
+    body: JSON.stringify(body)
+  });
+  return res.json();
 }

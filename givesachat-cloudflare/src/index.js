@@ -38,6 +38,7 @@ import {
   recordClaimTotal,
   getClaimLeaderboard,
   getClaimLeaderboardRaw,
+  seedClaimLeaderboard,
   recordClaim,
   getClaims
 } from "./veloraTokenStore.js";
@@ -2117,6 +2118,32 @@ export default {
        announced on stream anyway, and the overlay reads it
        from a browser source.
     --------------------------------------------------------- */
+    /* ---------------------------------------------------------
+       Seed the leaderboard with history from before we were
+       counting. POST, behind the ingest key — it writes.
+
+         curl -X POST ".../api/claims/leaderboard/seed?key=KEY" \
+           -H "Content-Type: application/json" \
+           -d '{"1st":{"net-TV":17},"2nd":{"CompTech":14}}'
+
+       Sets a baseline; the live tally adds on top. Safe to
+       re-run — see the note in veloraTokenStore.js.
+    --------------------------------------------------------- */
+    if (url.pathname === "/api/claims/leaderboard/seed" && request.method === "POST") {
+      const auth = checkKey(request, url, env.INGEST_KEY);
+      if (!auth.ok) return unauthorized();
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ ok: false, error: "body must be JSON" }, 200);
+      }
+
+      const result = await seedClaimLeaderboard(env, body);
+      return json({ ...result, board: await getClaimLeaderboard(env) }, 200);
+    }
+
     if (url.pathname === "/api/claims/leaderboard" && request.method === "GET") {
       /* ?raw=1 — everything stored, unfiltered, including the
          entries the "two or more" rule hides. The way to tell
