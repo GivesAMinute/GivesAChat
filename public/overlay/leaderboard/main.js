@@ -328,22 +328,47 @@ connect();
 --------------------------------------------------------- */
 const previewMode = new URLSearchParams(location.search).get("preview");
 
+/* ---------------------------------------------------------
+   ⭐ OBVIOUSLY FAKE NAMES, ON PURPOSE.
+
+   This sample used to read net-TV 17, CompTech 11, Kluma 8 —
+   real viewers with plausible figures. I then seeded those
+   exact numbers into the live board as though they were
+   history, and Benon read them out on stream. They were never
+   anything but the mock sitting in this file.
+
+   So the placeholders are now names no viewer could have and
+   counts no one could reach. If this data ever leaks into
+   something real again, it is unmistakable at a glance rather
+   than quietly believable.
+
+   Ten rows, to exercise the same BOARD_SIZE the real board is
+   capped at.
+--------------------------------------------------------- */
 const SAMPLE = {
   "1st": [
-    { username: "net-TV", count: 17 },
-    { username: "CompTech", count: 11 },
-    { username: "Kluma", count: 8 },
-    { username: "melbournedoug", count: 6 },
-    { username: "PhLoMiX", count: 4 },
-    { username: "VPgirl", count: 3 },
-    { username: "ELFSAR", count: 2 }
+    { username: "SAMPLE-ONE", count: 99 },
+    { username: "SAMPLE-TWO", count: 88 },
+    { username: "SAMPLE-THREE", count: 77 },
+    { username: "SAMPLE-FOUR", count: 66 },
+    { username: "SAMPLE-FIVE", count: 55 },
+    { username: "SAMPLE-SIX", count: 44 },
+    { username: "SAMPLE-SEVEN", count: 33 },
+    { username: "SAMPLE-EIGHT", count: 22 },
+    { username: "SAMPLE-NINE", count: 11 },
+    { username: "SAMPLE-TEN", count: 9 }
   ],
   "2nd": [
-    { username: "CompTech", count: 14 },
-    { username: "net-TV", count: 9 },
-    { username: "Kluma", count: 5 },
-    { username: "PhLoMiX", count: 3 },
-    { username: "melbournedoug", count: 2 }
+    { username: "SAMPLE-ONE", count: 99 },
+    { username: "SAMPLE-TWO", count: 77 },
+    { username: "SAMPLE-THREE", count: 55 },
+    { username: "SAMPLE-FOUR", count: 44 },
+    { username: "SAMPLE-FIVE", count: 33 },
+    { username: "SAMPLE-SIX", count: 22 },
+    { username: "SAMPLE-SEVEN", count: 18 },
+    { username: "SAMPLE-EIGHT", count: 14 },
+    { username: "SAMPLE-NINE", count: 11 },
+    { username: "SAMPLE-TEN", count: 9 }
   ]
 };
 
