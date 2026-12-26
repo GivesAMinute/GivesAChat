@@ -317,6 +317,31 @@ function spawnOne(item) {
  */
 export function maybeFloatEmotes(payload) {
   try {
+    /* ---------------------------------------------------------
+       ⭐ BOTS DO NOT FLY.
+
+       CapWeinersCupGame answers !mods, !uptime and the rest
+       several times a stream, and those replies carry emotes.
+       Floating them turns automated output into a screen-wide
+       celebration, which devalues the thing the effect is for:
+       a person reacting.
+
+       The message still renders in the lane exactly as before
+       — only the float is skipped.
+
+       isBot is set by veloraSocketTransform, which is the
+       reason bot messages reach us at all (Velora's webhook
+       omits them entirely — see veloraChatRoom.js). Other
+       platforms do not flag bots to us, so this covers the
+       Velora bot and anything else Velora marks; a bot
+       relayed through Beam would still float, and there is
+       nothing in that payload to tell us otherwise.
+    --------------------------------------------------------- */
+    if (payload?.isBot === true) {
+      console.log(`[Overlay] bot message — not floating (${payload.username})`);
+      return;
+    }
+
     const items = emoteItemsFromHtml(payload?.html);
     if (!items.length) return;
 
