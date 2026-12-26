@@ -29,18 +29,18 @@
 }
 
 .beam-badge-owner {
-  width: 27px;
-  height: 22px;
+  width: 33px;
+  height: 27px;
 }
 
 .beam-badge-moderator {
-  width: 27px;
-  height: 26px;
+  width: 33px;
+  height: 32px;
 }
 
 .beam-badge-verified {
-  width: 24px;
-  height: 24px;
+  width: 29px;
+  height: 29px;
 }
 
 /* Inline with text. 3x the original 28px.

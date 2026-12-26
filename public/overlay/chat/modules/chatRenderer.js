@@ -5,7 +5,6 @@ import { renderYouTubeBadges } from "../badges/youtube/index.js";
 import { renderBeamBadges } from "../badges/beam/index.js";   // ⭐ ADDED
 import { renderOdyseeBadges } from "../badges/odysee/index.js";
 import { colorForUsername } from "../utils/usernameColors.js";
-import { prepareBadgeCycle } from "./badgeCycle.js";
 import { scheduleExit } from "./chatMode.js";
 import { linkify } from "../utils/linkify.js";
 import { isIOSDevice } from "./audio.js";
@@ -328,14 +327,6 @@ function handleChat(payload, container) {
   // ⭐ Make URLs clickable. Runs on text nodes only, after the
   // sanitised HTML is in the DOM — see utils/linkify.js.
   linkify(wrapper.querySelector(".text") || bubble);
-
-  /* ⭐ Rotate the first badge slot through this viewer's set.
-
-     After the badges are in the DOM, because it reads their
-     rendered src and title rather than re-deriving them per
-     platform — whatever any renderer produced is what gets
-     cycled. See modules/badgeCycle.js. */
-  prepareBadgeCycle(wrapper);
 
   container.appendChild(wrapper);
 

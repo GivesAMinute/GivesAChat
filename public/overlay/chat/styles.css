@@ -115,8 +115,10 @@ body {
 }
 
 .inline-avatar {
-  width: 32px;
-  height: 32px;
+  /* 32 -> 40. Raised with the badges so the two stay in
+     proportion; the lane had room for both. */
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   vertical-align: middle;
   margin-right: 6px;
@@ -136,8 +138,10 @@ body {
    too big, 32px too small.
 --------------------------------------------------------- */
 .avatar-pilled {
-  width: 48px;
-  height: 48px;
+  /* Kept at 1.5x the base, which is the whole point of this
+     override — 48 was 1.5 x 32, so it moves with it. */
+  width: 60px;
+  height: 60px;
 }
 
 /* ---------------------------------------------------------
@@ -559,8 +563,8 @@ body.scrollback #messages::-webkit-scrollbar {
 }
 
 .odysee-badge-streamer {
-  width: 24px;
-  height: 24px;
+  width: 29px;
+  height: 29px;
 }
 
 .odysee-tip {
