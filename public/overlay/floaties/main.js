@@ -20,9 +20,25 @@
    it. The handful of lines below are all this page needs.
 --------------------------------------------------------- */
 
-import { maybeFloatEmotes } from "/overlay/chat/modules/floatingEmotes.js";
+/* ---------------------------------------------------------
+   ⭐ THE ?v= ON THIS IMPORT IS LOAD-BEARING.
 
-const WS_URL = "wss://givesachat-cloudflare.benonkoebsch.workers.dev/ws/chat";
+   An ES module's identity is its URL, so normally we never
+   put a version on an import — two URLs would be two separate
+   module instances holding separate state.
+
+   floatingEmotes.js is the exception: this file is its ONLY
+   importer, so there is no shared state to split. And without
+   a version it was the cache hole that made the bot
+   suppression look broken — main.js?v=11 came down fresh while
+   OBS kept serving a floatingEmotes.js from before the
+   suppression existed. Bump BOTH when this module changes.
+--------------------------------------------------------- */
+import { maybeFloatEmotes } from "/overlay/chat/modules/floatingEmotes.js?v=2";
+
+const BUILD = "v127";
+
+const WS_URL ="wss://givesachat-cloudflare.benonkoebsch.workers.dev/ws/chat";
 
 /* Reconnect backoff, same shape as the chat overlay: a source
    left open for a twelve-hour stream will lose its socket at
@@ -52,6 +68,26 @@ function withKey(url) {
    honoured rather than restyled.
 --------------------------------------------------------- */
 const STICKER_SIZES = { small: 120, medium: 200, large: 300 };
+
+/* ---------------------------------------------------------
+   ⭐ BOTS DO NOT FLY — CHECKED HERE AS WELL AS IN THE MODULE.
+
+   The same check lives in floatingEmotes.js, which is where it
+   belongs. It is repeated here because this file is the one
+   that carries a version in its URL: if OBS ever serves a
+   stale copy of the module again, a bot emote still cannot get
+   through, because the message never reaches it.
+
+   Keep the two lists in step. If you only update one, update
+   this one — it wins.
+--------------------------------------------------------- */
+const KNOWN_BOTS = new Set(["capweinerscupgame"]);
+
+function isBotSender(msg) {
+  if (msg?.isBot === true) return true;
+  const name = String(msg?.username || "").trim().toLowerCase();
+  return name !== "" && KNOWN_BOTS.has(name);
+}
 
 function emoteLayer() {
   const existing = document.getElementById("floating-emote-layer");
@@ -125,6 +161,11 @@ function handle(payload) {
     !payload.data || payload.platform === "velora"
       ? payload
       : { platform: payload.platform, ...payload.data };
+
+  if (isBotSender(msg)) {
+    console.log(`[Floaties ${BUILD}] bot — not floating (${msg?.username})`);
+    return;
+  }
 
   maybeFloatEmotes(msg);
 }
@@ -219,6 +260,15 @@ document.addEventListener("visibilitychange", () => {
    the middle however good the spread is. That is exactly what
    happened with an 800x600 source scaled to fit.
 --------------------------------------------------------- */
+/* ⭐ Build stamp. If a source is misbehaving, this line says
+   straight away whether it is running current code — which is
+   the question that cost us three rounds on the bot emotes.
+   Anything older than v127 does not print it at all. */
+console.log(
+  `[Floaties] build ${BUILD} — bot suppression active, ` +
+  `module floatingEmotes.js?v=2`
+);
+
 console.log(
   `[Floaties] canvas is ${window.innerWidth} x ${window.innerHeight}` +
   (window.innerWidth === 1920 && window.innerHeight === 1080
