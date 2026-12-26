@@ -3,6 +3,25 @@ import { applyVeloraEmotes } from "./veloraEmotes.js";
 import { resolveVeloraBadges, resolveSubscriptionBadge } from "./veloraBadges.js";
 
 /* ---------------------------------------------------------
+   Is this message from a bot?
+
+   Velora documents it for the chat socket: "User IDs starting
+   with bot:, streamerbot: or devapp: carry isBot: true". The
+   webhook payload is a different shape, so both the flag and
+   the id prefix are checked.
+--------------------------------------------------------- */
+const BOT_ID_PREFIXES = ["bot:", "streamerbot:", "devapp:"];
+
+function isVeloraBot(data = {}) {
+  const user = data.user || data.sender || {};
+
+  if (data.isBot === true || user.isBot === true) return true;
+
+  const id = String(user.id ?? data.userId ?? data.senderId ?? "").toLowerCase();
+  return BOT_ID_PREFIXES.some((p) => id.startsWith(p));
+}
+
+/* ---------------------------------------------------------
    1st / 2nd GIVER claim rewards.
 
    Kept in sync with CLAIM_REWARDS in
@@ -383,6 +402,17 @@ export async function transformVeloraEvent(event, payload, env) {
       return {
         type: "chat",
         platform: "velora",
+
+        /* ⭐ Bot flag on the WEBHOOK path too.
+
+           veloraSocketTransform has always set this; this one
+           never did, so a bot message arriving by webhook
+           reached the overlay looking like a person — which
+           is why suppressing bot emote floats appeared to do
+           nothing. Same rule as the socket: the documented
+           isBot, or an id carrying one of Velora's bot
+           prefixes. */
+        isBot: isVeloraBot(data),
         messageId: data.messageId || data.id || null,
         username: data.displayName || data.username || null,
         avatar: data.avatarUrl || user.avatar || null,

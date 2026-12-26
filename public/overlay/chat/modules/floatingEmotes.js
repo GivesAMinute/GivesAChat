@@ -42,6 +42,27 @@
    it. If it is ever hit, something is wrong rather than
    popular.
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   ⭐ KNOWN BOTS, BY NAME — the backstop.
+
+   isBot is the right answer and is checked first. But it only
+   exists if the platform tells us, and when the flag alone
+   was relied on the Cap Game bot kept floating: its messages
+   were arriving by a path that carried no flag at all.
+
+   A name list is cruder and will not survive a rename, but it
+   is the only thing that works when the payload says nothing.
+   Add names here; matched case-insensitively.
+--------------------------------------------------------- */
+const KNOWN_BOTS = new Set(["capweinerscupgame"]);
+
+function isBotSender(payload) {
+  if (payload?.isBot === true) return true;
+
+  const name = String(payload?.username || "").trim().toLowerCase();
+  return name !== "" && KNOWN_BOTS.has(name);
+}
+
 const MAX_FLOATING = 80;
 
 const LIFETIME_MS = 30000;
@@ -337,8 +358,8 @@ export function maybeFloatEmotes(payload) {
        relayed through Beam would still float, and there is
        nothing in that payload to tell us otherwise.
     --------------------------------------------------------- */
-    if (payload?.isBot === true) {
-      console.log(`[Overlay] bot message — not floating (${payload.username})`);
+    if (isBotSender(payload)) {
+      console.log(`[Overlay] bot message — not floating (${payload?.username})`);
       return;
     }
 
