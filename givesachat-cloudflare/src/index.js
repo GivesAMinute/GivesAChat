@@ -2170,7 +2170,29 @@ export default {
        the shape I guessed at.
     --------------------------------------------------------- */
     if (url.pathname === "/api/claims/counts") {
-      const auth = checkKey(request, url, env.INGEST_KEY);
+      /* ---------------------------------------------------------
+         ⭐ TWO KEYS, BY WHAT THE CALL DOES.
+
+         Looking takes either key; writing takes the ingest key.
+
+         The read returns viewer display names and claim counts —
+         figures announced on stream as they happen — so gating
+         it behind the one key that is not in any browser source
+         bought no secrecy and just made checking the numbers
+         harder than not checking them. OVERLAY_KEY is already in
+         the OBS URLs, so it is the key actually to hand.
+
+         The write still needs INGEST_KEY, POST, and the word
+         SYNC. It overwrites a leaderboard.
+      --------------------------------------------------------- */
+      const writing = request.method === "POST";
+
+      const auth = writing
+        ? checkKey(request, url, env.INGEST_KEY)
+        : (checkKey(request, url, env.OVERLAY_KEY).ok
+            ? { ok: true }
+            : checkKey(request, url, env.INGEST_KEY));
+
       if (!auth.ok) return unauthorized();
 
       const token = await getVeloraAccessToken(env);
