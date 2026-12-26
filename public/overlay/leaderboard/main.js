@@ -104,8 +104,24 @@ function buildColumn(place, rows) {
 
     const avatar = document.createElement("div");
     avatar.className = "lb-avatar";
-    if (row.avatar) avatar.style.backgroundImage = `url("${row.avatar}")`;
-    else avatar.classList.add("lb-avatar-blank");
+    if (row.avatar) {
+      avatar.style.backgroundImage = `url("${row.avatar}")`;
+    } else {
+      /* ---------------------------------------------------------
+         ⭐ A LETTER, NOT AN EMPTY DISC.
+
+         Velora's counts endpoint returns no avatar, so every
+         viewer synced from history arrives without one — twenty
+         identical grey circles on a chart whose whole job is
+         telling people apart. They fill in individually as each
+         person claims again, since the redemption does carry an
+         avatar, but that could take months for the long tail.
+
+         textContent, so a username can never be markup.
+      --------------------------------------------------------- */
+      avatar.classList.add("lb-avatar-blank");
+      avatar.textContent = String(row.username || "?").trim().charAt(0).toUpperCase();
+    }
 
     const count = document.createElement("div");
     count.className = "lb-count";
