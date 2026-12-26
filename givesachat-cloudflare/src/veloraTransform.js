@@ -30,7 +30,7 @@ function isVeloraBot(data = {}) {
    both lists need the new values. The title match is the
    safety net for exactly that case.
 --------------------------------------------------------- */
-const CLAIM_REWARD_IDS = [
+export const CLAIM_REWARD_IDS = [
   "58dd6d31-8df9-43a5-8f45-7015be44eaa2",   // First (1st)
   "f49bd3f1-ae87-4359-b15b-7c28857d036f"    // Second (2nd)
 ];
@@ -141,6 +141,30 @@ const TITLE_PLACE = /\((1st|2nd)\)/i;
    recreated in Velora, and the title is the safety net.
 --------------------------------------------------------- */
 function claimPlace(data = {}) {
+  /* ---------------------------------------------------------
+     ⭐ builtInType FIRST — Velora's own answer.
+
+     Sage shipped this alongside the counts fix: the redemption
+     now says `first` or `second` outright for the built-in
+     rewards. It is what {Place} resolves from, so it is the
+     same source Velora's own cards use, and it beats everything
+     below it: ids break when a reward is recreated, card
+     templates break when the wording is edited, and the title
+     suffix is a regex over a name a human can change.
+
+     It was null on every payload we captured before the fix,
+     which is why all of that machinery exists. It stays as the
+     fallback chain rather than being deleted — a null here
+     costs one extra comparison, and being wrong about a claim
+     hijacks a celebration that can only happen once.
+  --------------------------------------------------------- */
+  const builtIn = String(
+    data.builtInType || data.reward?.builtInType || ""
+  ).trim().toLowerCase();
+
+  if (builtIn === "first") return "1st";
+  if (builtIn === "second") return "2nd";
+
   const id = data.reward?.id || data.rewardId || data.itemId;
 
   if (id === CLAIM_REWARD_IDS[0]) return "1st";

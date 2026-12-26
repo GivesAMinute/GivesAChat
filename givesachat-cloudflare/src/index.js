@@ -24,7 +24,8 @@ import {
   getVeloraAccessToken,
   refreshVeloraToken
 } from "./veloraAuth.js";
-import { transformVeloraEvent } from "./veloraTransform.js";
+import { transformVeloraEvent, CLAIM_REWARD_IDS } from "./veloraTransform.js";
+import { findClaimRewards, fetchRewardCounts } from "./veloraClaimCounts.js";
 import { buildRewardPlan, DEFAULT_MAX } from "./rewardPlan.js";
 import {
   VeloraTokenStore,
@@ -39,6 +40,7 @@ import {
   getClaimLeaderboard,
   getClaimLeaderboardRaw,
   seedClaimLeaderboard,
+  syncClaimLeaderboard,
   recordClaim,
   getClaims
 } from "./veloraTokenStore.js";
@@ -2144,6 +2146,114 @@ export default {
       return json({ ...result, board: await getClaimLeaderboard(env) }, 200);
     }
 
+    /* ---------------------------------------------------------
+       ⭐ PULL THE REAL COUNTS FROM VELORA.
+
+         GET  /api/claims/counts?key=INGEST_KEY          — look
+         GET  /api/claims/counts?key=...&raw=1           — the raw page
+         POST /api/claims/counts?key=...&confirm=SYNC    — write
+
+       Velora added
+         /channel-points/rewards/:rewardId/counts
+       at our request, which is the first time the whole claim
+       history has been readable. Before it, the board could only
+       count claims it watched happen.
+
+       ⚠️ READ-ONLY UNLESS YOU SAY SYNC. The seeded figures on
+       this board were once numbers I made up in a preview mock,
+       and Benon read them out on stream as real. A route that
+       overwrites a leaderboard should not be a route you can
+       trigger by pasting a URL.
+
+       ?raw=1 returns Velora's own first page untouched, so the
+       parser can be checked against the real shape rather than
+       the shape I guessed at.
+    --------------------------------------------------------- */
+    if (url.pathname === "/api/claims/counts") {
+      const auth = checkKey(request, url, env.INGEST_KEY);
+      if (!auth.ok) return unauthorized();
+
+      const token = await getVeloraAccessToken(env);
+      if (!token) {
+        return json({ ok: false, error: "no velora token — re-authorise at /velora/login" }, 200);
+      }
+
+      let rewards;
+      try {
+        ({ rewards } = await findClaimRewards(token, CLAIM_REWARD_IDS));
+      } catch (err) {
+        return json({ ok: false, error: String(err.message) }, 200);
+      }
+
+      if (!rewards["1st"] && !rewards["2nd"]) {
+        return json({
+          ok: false,
+          error: "neither claim reward found — no builtInType and no id match"
+        }, 200);
+      }
+
+      const out = { "1st": [], "2nd": [] };
+      const meta = {};
+
+      for (const place of ["1st", "2nd"]) {
+        const reward = rewards[place];
+        if (!reward) { meta[place] = { found: false }; continue; }
+
+        try {
+          const res = await fetchRewardCounts(token, reward.id, { perPage: 100 });
+          out[place] = res.rows;
+
+          meta[place] = {
+            found: true,
+            rewardId: reward.id,
+            rewardName: reward.name,
+            matchedVia: reward.via,
+            viewers: res.rows.length,
+            totalClaims: res.rows.reduce((n, r) => n + r.count, 0),
+            pages: res.pages,
+            partial: res.partial || false,
+
+            /* Only on request: the raw page is a list of viewer
+               names and ids, and there is no reason to print it
+               every time someone checks the totals. */
+            ...(url.searchParams.get("raw") === "1"
+              ? { rawFirstPage: res.rawFirstPage }
+              : {})
+          };
+        } catch (err) {
+          meta[place] = { found: true, rewardId: reward.id, error: String(err.message) };
+        }
+      }
+
+      /* Writing needs POST and the word, both. */
+      const confirmed =
+        request.method === "POST" && url.searchParams.get("confirm") === "SYNC";
+
+      if (!confirmed) {
+        return json({
+          ok: true,
+          wrote: false,
+          meta,
+          top: {
+            "1st": out["1st"].slice(0, 10),
+            "2nd": out["2nd"].slice(0, 10)
+          },
+          note:
+            "Nothing written. To write these into the board: " +
+            "POST /api/claims/counts?key=...&confirm=SYNC"
+        }, 200);
+      }
+
+      /* ?reset=1 — clear the board first, which is how the
+         invented seed figures finally leave. Only meaningful
+         together with confirm=SYNC. */
+      if (url.searchParams.get("reset") === "1") out.reset = true;
+
+      const result = await syncClaimLeaderboard(env, out);
+
+      return json({ ok: true, wrote: true, meta, ...result }, 200);
+    }
+
     if (url.pathname === "/api/claims/leaderboard" && request.method === "GET") {
       /* ?raw=1 — everything stored, unfiltered, including the
          entries the "two or more" rule hides. The way to tell
@@ -2886,6 +2996,15 @@ export default {
           recordClaimTotal(env, {
             place: mapped.data.place,
             username: mapped.data.displayName || mapped.data.username || "",
+
+            /* ⭐ The key the board is built on. Sage's advice:
+               match on userId so a rename does not split one
+               viewer into two rows. */
+            userId:
+              veloraEvent?.data?.user?.id ||
+              veloraEvent?.data?.userId ||
+              null,
+
             times: mapped.data.times,
             avatar:
               mapped.data.avatarUrl ||

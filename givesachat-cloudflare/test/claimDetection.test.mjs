@@ -80,6 +80,60 @@ describe("claim detection in the worker", () => {
     expect(out?.data?.place).toBe("1st");
   });
 
+  /* ---------------------------------------------------------
+     ⭐ builtInType — Velora's own answer, live since Sage's fix.
+     It outranks every other signal, so these cases pin that it
+     wins even when the id and the card template disagree with
+     it. Everything below is the fallback chain for the months
+     when this field arrived null.
+  --------------------------------------------------------- */
+  it("reads the place from builtInType", async () => {
+    const payload = structuredClone(REAL_CLAIM);
+    payload.data.reward.id = "unknown-id";
+    payload.data.reward.cardDesign = null;
+    payload.data.builtInType = "second";
+
+    const out = await transformVeloraEvent(payload.event, payload, env);
+    expect(out?.data?.place).toBe("2nd");
+  });
+
+  it("prefers builtInType over a contradicting reward id", async () => {
+    /* The id says 1st, Velora says second. Velora wins — this is
+       what a reward being recreated looks like. */
+    const payload = structuredClone(REAL_CLAIM);
+    payload.data.builtInType = "second";
+
+    const out = await transformVeloraEvent(payload.event, payload, env);
+    expect(out?.data?.place).toBe("2nd");
+  });
+
+  it("reads builtInType nested on the reward too", async () => {
+    const payload = structuredClone(REAL_CLAIM);
+    payload.data.reward.id = "unknown-id";
+    payload.data.reward.cardDesign = null;
+    payload.data.reward.builtInType = "first";
+
+    const out = await transformVeloraEvent(payload.event, payload, env);
+    expect(out?.data?.place).toBe("1st");
+  });
+
+  it("ignores a builtInType that is not a claim", async () => {
+    const payload = structuredClone(SOUNDBOARD);
+    payload.data.builtInType = null;
+
+    const out = await transformVeloraEvent(payload.event, payload, env);
+    expect(out?.data?.alertType).not.toBe("claim");
+  });
+
+  it("carries counts.lifetime through as times", async () => {
+    const payload = structuredClone(REAL_CLAIM);
+    payload.data.builtInType = "first";
+    payload.data.counts = { lifetime: 999 };
+
+    const out = await transformVeloraEvent(payload.event, payload, env);
+    expect(out?.data?.times).toBe(999);
+  });
+
   it("reads 2nd from a 2nd-place card template", async () => {
     const second = structuredClone(REAL_CLAIM);
     second.data.reward.id = "99999999-0000-0000-0000-000000000001";
@@ -112,6 +166,29 @@ describe("claim detection in the popups overlay", () => {
     expect(identifyClaim({
       rewardId: "bbbb",
       rewardTitle: "The First Time I Heard This"
+    })).toBe(null);
+  });
+
+  /* The two surfaces must agree, or the balloons play over a
+     card that reads "1st". */
+  it("reads builtInType, and prefers it over the id", () => {
+    expect(identifyClaim({ builtInType: "first" }))
+      .toEqual({ place: "1st", effect: "confetti" });
+
+    expect(identifyClaim({
+      builtInType: "second",
+      rewardId: "58dd6d31-8df9-43a5-8f45-7015be44eaa2"   // says 1st
+    })).toEqual({ place: "2nd", effect: "balloons" });
+
+    expect(identifyClaim({ reward: { builtInType: "second" } }))
+      .toEqual({ place: "2nd", effect: "balloons" });
+  });
+
+  it("is unaffected by a null builtInType", () => {
+    expect(identifyClaim({
+      builtInType: null,
+      rewardId: "aaaaaaaa-1111-2222-3333-444444444444",
+      rewardTitle: "I Loved The Second One Too"
     })).toBe(null);
   });
 

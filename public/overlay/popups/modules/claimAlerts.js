@@ -113,6 +113,26 @@ const MILESTONE_CARD_SECONDS = { "1st": 44, "2nd": 17 };
 export function identifyClaim(data) {
   if (!data) return null;
 
+  /* ---------------------------------------------------------
+     ⭐ builtInType FIRST — the same order the worker uses.
+
+     Velora now states `first` or `second` on the redemption
+     outright. It is the source {Place} resolves from, so it is
+     Velora's own answer rather than our inference, and unlike
+     the id it survives a reward being recreated.
+
+     The two surfaces MUST agree on this. The popups decide
+     which celebration plays and the worker decides what the
+     chat lane says; a disagreement means balloons over a card
+     that reads "1st", and nobody would know which was right.
+  --------------------------------------------------------- */
+  const builtIn = String(
+    data.builtInType || data.reward?.builtInType || ""
+  ).trim().toLowerCase();
+
+  if (builtIn === "first") return PLACE_EFFECTS["1st"];
+  if (builtIn === "second") return PLACE_EFFECTS["2nd"];
+
   const byId =
     CLAIM_REWARDS[data.rewardId] || CLAIM_REWARDS[data.reward?.id];
   if (byId) return byId;

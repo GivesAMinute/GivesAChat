@@ -11,6 +11,55 @@
 const PER_TYPE_SAMPLES = 3;
 const MAX_SAMPLES = 40;
 
+/* ---------------------------------------------------------
+   ⭐ LEADERBOARD KEYS — userId, falling back to the name.
+
+   Velora's own advice, and the right call: a viewer who renames
+   keeps one row instead of becoming two.
+
+   The fallback exists because a claim with no id on it must
+   still be recorded. Such a row is keyed "name:net-tv", which
+   is visibly a fallback in /leaderboard/raw rather than
+   something that looks like an id.
+--------------------------------------------------------- */
+function claimKey(entry) {
+  if (entry?.userId) return `id:${String(entry.userId)}`;
+  return `name:${String(entry?.username || "").toLowerCase()}`;
+}
+
+/* ---------------------------------------------------------
+   ⭐ FOLD AN OLD ROW INTO THE NEW KEY.
+
+   The board already holds rows written under the pre-userId
+   scheme — a bare lowercased username. When a claim arrives
+   with an id for someone who has one of those, their history
+   would otherwise start again from nothing.
+
+   So on the first id-keyed write for a viewer, their old row is
+   found by name, carried across, and deleted. Runs once per
+   viewer and then never again.
+
+   Returns the carried-over row, or null when there was nothing
+   to carry.
+--------------------------------------------------------- */
+function migrateKey(place, entry, newKey) {
+  const name = String(entry?.username || "").toLowerCase();
+  if (!name) return null;
+
+  for (const oldKey of [name, `name:${name}`]) {
+    if (oldKey === newKey) continue;
+
+    const old = place[oldKey];
+    if (!old) continue;
+
+    delete place[oldKey];
+    console.log(`[LEADERBOARD] migrated ${oldKey} -> ${newKey}`);
+    return old;
+  }
+
+  return null;
+}
+
 export class VeloraTokenStore {
   constructor(state) {
     this.state = state;
@@ -206,10 +255,26 @@ export class VeloraTokenStore {
         const board = (await this.storage.get("claim-leaderboard")) || {};
         const place = (board[c.place] ||= {});
 
-        /* Case-insensitive key so "net-TV" and "net-tv" are one
-           person, while the display name keeps its real casing. */
-        const key = String(c.username).toLowerCase();
-        const prev = place[key] || {};
+        /* ---------------------------------------------------------
+           ⭐ KEYED BY userId, NOT BY NAME.
+
+           Sage at Velora, unprompted: "match people by userId, not
+           by name, so it still works if somebody changes theirs".
+           A rename under name-keying splits one person into two
+           half-height bars and loses whichever history the chart
+           does not happen to show.
+
+           Names are still carried, as DISPLAY, and the newest one
+           wins — which is the whole point: the key never moves and
+           the label follows the viewer.
+
+           Falls back to the lowercased name when no userId is on
+           the payload, so a claim is never dropped for want of an
+           id. migrateKey() below folds such an entry into the real
+           one as soon as an id does arrive.
+        --------------------------------------------------------- */
+        const key = claimKey(c);
+        const prev = place[key] || migrateKey(place, c, key) || {};
 
         /* ---------------------------------------------------------
            ⭐ TWO SOURCES FOR THE NUMBER, because Velora's is not
@@ -256,6 +321,7 @@ export class VeloraTokenStore {
         const baseline = Number(prev.baseline) || 0;
 
         place[key] = {
+          userId: c.userId ? String(c.userId) : prev.userId || null,
           username: c.username,
           baseline,
           lifetime,
@@ -328,6 +394,113 @@ export class VeloraTokenStore {
         return new Response(JSON.stringify({ ok: true, written }), {
           headers: { "Content-Type": "application/json" }
         });
+      }
+
+      /* -----------------------------------------------------
+         ⭐ SYNC — the board becomes a mirror of Velora's figures.
+
+         Body: { "1st": [ { userId, username, avatar, count,
+                            firstAt, lastAt } ], "2nd": [ ... ] }
+
+         Unlike /leaderboard/seed, which writes a BASELINE that
+         the live tally then adds to, this REPLACES the count
+         outright. That is correct here and wrong there: a seed
+         is history we were not present for, while this is
+         Velora's own all-time total, already including every
+         claim we have watched. Adding our tally to it would
+         double-count every claim since the last sync.
+
+         So `seen` is reset to 0 at the same time: it exists to
+         carry the board between syncs, and the moment an
+         authoritative total lands, everything it was carrying
+         is already inside that total.
+
+         Rows absent from the sync are LEFT ALONE rather than
+         deleted — a partial page or a failed later request
+         would otherwise wipe real history. Deliberately
+         idempotent: run it as often as you like.
+      ----------------------------------------------------- */
+      if (url.pathname.endsWith("/leaderboard/sync")) {
+        const body = await request.json();
+        let board = (await this.storage.get("claim-leaderboard")) || {};
+
+        /* ---------------------------------------------------------
+           ⭐ reset — throw the old board away first.
+
+           Needed once, for a specific reason: this board still
+           holds the figures I invented. They were sample data in
+           a preview mock, I seeded them as though they were real,
+           and Benon read them out live on stream. A sync alone
+           does not remove them, because a viewer who only exists
+           in my invention appears in no response from Velora and
+           so is never overwritten.
+
+           Not the default. Clearing before writing means a sync
+           that then fails leaves an empty board, which is why
+           every other path here is additive.
+        --------------------------------------------------------- */
+        const removed = [];
+
+        if (body?.reset === true) {
+          for (const p of ["1st", "2nd"]) {
+            for (const e of Object.values(board[p] || {})) {
+              removed.push(`${p} ${e.username} (${e.count})`);
+            }
+          }
+          board = {};
+          console.log(`[LEADERBOARD] reset — discarded ${removed.length} rows`);
+        }
+
+        let written = 0;
+        const changed = [];
+
+        for (const p of ["1st", "2nd"]) {
+          const rows = body?.[p];
+          if (!Array.isArray(rows)) continue;
+
+          const place = (board[p] ||= {});
+
+          for (const row of rows) {
+            const count = Number(row?.count);
+            if (!Number.isFinite(count) || count < 0) continue;
+            if (!row?.userId && !row?.username) continue;
+
+            const key = claimKey(row);
+            const prev = place[key] || migrateKey(place, row, key) || {};
+
+            if ((Number(prev.count) || 0) !== count) {
+              changed.push(`${p} ${row.username}: ${prev.count || 0} -> ${count}`);
+            }
+
+            place[key] = {
+              userId: row.userId ? String(row.userId) : null,
+              username: row.username || prev.username || String(row.userId),
+
+              /* Velora's total is now the whole story, so the
+                 three-way max() the old record path needed is
+                 gone: baseline IS the count, and seen restarts. */
+              baseline: count,
+              lifetime: count,
+              seen: 0,
+              count,
+
+              avatar: row.avatar || prev.avatar || null,
+              firstAt: row.firstAt || prev.firstAt || null,
+              lastAt: row.lastAt || prev.lastAt || null,
+              syncedAt: Date.now(),
+              at: prev.at || Date.now()
+            };
+
+            written++;
+          }
+        }
+
+        await this.storage.put("claim-leaderboard", board);
+
+        return new Response(
+          JSON.stringify({ ok: true, written, changed, removed }, null, 2),
+          { headers: { "Content-Type": "application/json" } }
+        );
       }
 
       /* Unfiltered, for working out why the board is empty:
@@ -602,6 +775,20 @@ export async function getClaimLeaderboard(env) {
   } catch {
     return { "1st": [], "2nd": [] };
   }
+}
+
+/* ---------------------------------------------------------
+   Overwrite the board with Velora's own all-time totals.
+   See /leaderboard/sync — this REPLACES counts, where
+   seedClaimLeaderboard adds a baseline underneath them.
+--------------------------------------------------------- */
+export async function syncClaimLeaderboard(env, body) {
+  const id = env.VeloraTokenStore.idFromName("velora-tokens");
+  const res = await env.VeloraTokenStore.get(id).fetch("https://do/leaderboard/sync", {
+    method: "POST",
+    body: JSON.stringify(body)
+  });
+  return res.json();
 }
 
 /* Seed historical claim totals. See /leaderboard/seed. */
