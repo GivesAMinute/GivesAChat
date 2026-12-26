@@ -37,6 +37,7 @@ import { loadCurrentDate } from "./modules/currentDate.js";
 
 // ⭐ Viewer count + header initializer
 import { setupHeader } from "./modules/header.js";
+import { setupBadgeCycle } from "./modules/badgeCycle.js";
 
 // ⭐ Header on/off via ?header=no
 import { showHeader } from "./modules/chatMode.js";
@@ -150,6 +151,14 @@ async function initOverlay() {
       run("date", () => loadCurrentDate());
       run("header", () => setupHeader());
     }
+
+    /* ⭐ One page-wide ticker that rotates the first badge
+       slot on every message — see modules/badgeCycle.js for
+       why it is one timer and not one per message.
+
+       Runs regardless of the header: badges are part of the
+       chat lane, not the header. */
+    run("badgeCycle", () => setupBadgeCycle());
 
     /* Optional, and deliberately last: reward sounds are the
        only thing lost if Velora is unavailable. Not awaited by
