@@ -404,13 +404,24 @@ export async function transformVeloraEvent(event, payload, env) {
 
       /* Sender's own channel emotes — see loadSenderEmotes.
          Username, not display name. */
-      const htmlMessage = sanitizeHtml(
-        await applyVeloraEmotes(
-          rawMessage,
-          env,
-          data.username || data.user?.username || null
-        )
-      );
+      /* ⭐ Same rule as the badges below: emote substitution is a
+         decoration over text we already have. If it fails, the
+         message still goes out — as its plain text, escaped —
+         rather than being lost to a failed lookup. */
+      let htmlMessage;
+
+      try {
+        htmlMessage = sanitizeHtml(
+          await applyVeloraEmotes(
+            rawMessage,
+            env,
+            data.username || data.user?.username || null
+          )
+        );
+      } catch (err) {
+        console.warn("[VELORA] emote substitution failed:", err?.message || err);
+        htmlMessage = sanitizeHtml(String(rawMessage));
+      }
 
       const effect =
         data.messageEffects?.effect ||
@@ -442,11 +453,38 @@ export async function transformVeloraEvent(event, payload, env) {
         avatar: data.avatarUrl || user.avatar || null,
 
         badges: Array.isArray(data.badges) ? data.badges : [],
-        subscriptionBadge: await resolveSubscriptionBadge(data, env),
+
+        /* ---------------------------------------------------------
+           ⭐ DECORATION MUST NOT BE ABLE TO DELETE A MESSAGE.
+
+           These two were awaited bare. Both call Velora, and
+           anything either of them threw — an expired token, a 500,
+           a timeout, a shape that changed upstream — fell through
+           to the outer catch, which returns null, and a null is
+           dropped with nothing logged downstream.
+
+           The failure mode that produces: every chat message
+           vanishes while channel point redemptions keep working
+           perfectly, because the redemption path never asks for a
+           badge. Which is exactly what happened mid-stream.
+
+           So each resolves on its own and a failure costs only the
+           badge. A message with no badge is a cosmetic loss; a
+           message that never arrives is the chat being down.
+        --------------------------------------------------------- */
+        subscriptionBadge: await resolveSubscriptionBadge(data, env)
+          .catch((err) => {
+            console.warn("[VELORA] sub badge failed:", err?.message || err);
+            return null;
+          }),
 
         // Catalog badges (events etc.) resolved to asset urls. Role
         // badges are excluded — the overlay has its own artwork.
-        catalogBadges: await resolveVeloraBadges(data.badges, env),
+        catalogBadges: await resolveVeloraBadges(data.badges, env)
+          .catch((err) => {
+            console.warn("[VELORA] catalog badges failed:", err?.message || err);
+            return [];
+          }),
 
         html: htmlMessage,
 
@@ -733,7 +771,14 @@ export async function transformVeloraEvent(event, payload, env) {
 
     return null;
   } catch (err) {
-    console.error("[VELORA] transformVeloraEvent error:", err);
+    /* ⭐ Name the event, not just the error.
+
+       This logged the error alone, so "chat has stopped" and
+       "one raid payload was malformed" read identically — and a
+       dropped chat.message left no trace of having been a chat
+       message at all. The event type is the first thing worth
+       knowing when something stops arriving. */
+    console.error(`[VELORA] transformVeloraEvent error on ${event}:`, err);
     return null;
   }
 }

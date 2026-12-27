@@ -2953,6 +2953,35 @@ export default {
       );
 
       /* ---------------------------------------------------------
+         ⭐ ONE UNCONDITIONAL LINE PER EVENT.
+
+         Every log on this path was conditional — unmapped events,
+         templated text, alerts, failures to relay. So when chat
+         stopped arriving while events kept POSTing once a second,
+         the tail could prove only that *something* was coming in.
+         Not what. Three rounds of reasoning from an absence.
+
+         Absence of an error is not evidence of success. This says
+         what arrived and what was built from it, every time,
+         whether or not anything went wrong.
+
+         Cheap: one short line per event, no payload contents
+         beyond a length, so nothing a viewer typed is logged.
+      --------------------------------------------------------- */
+      console.log(
+        `[VELORA IN ${VERSION}] event=${veloraEvent.event} ` +
+        `mapped=${mapped ? mapped.type : "null"} ` +
+        `platform=${mapped?.platform ?? "-"} ` +
+        `user=${JSON.stringify(
+          veloraEvent?.data?.displayName ??
+          veloraEvent?.data?.username ??
+          veloraEvent?.data?.user?.username ?? null
+        )} ` +
+        `htmlLen=${mapped?.html?.length ?? mapped?.data?.html?.length ?? 0} ` +
+        `rawKeys=${Object.keys(veloraEvent?.data || {}).join(",")}`
+      );
+
+      /* ---------------------------------------------------------
          ⭐ ONE LINE THAT ENDS THE GUESSING.
 
          Four attempts at the raid name have now been reasoned from
