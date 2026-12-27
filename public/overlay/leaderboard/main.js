@@ -199,11 +199,47 @@ async function show(place) {
 --------------------------------------------------------- */
 function handle(payload) {
   if (payload?.type !== "velora_system") return;
+
+  /* ---------------------------------------------------------
+     ⭐ SAY WHAT ARRIVED, BEFORE DECIDING ANYTHING.
+
+     Both claims were redeemed on stream and this chart never
+     appeared, and there was no way to tell which of three
+     things happened: the event never reached the page, it
+     arrived in a shape the test below rejects, or the chart
+     drew off-screen.
+
+     So every velora_system payload is now named on its way
+     past, accepted or not. One line per stream alert, which is
+     a handful an hour — and the first thing to look at in the
+     source's Inspect console next time.
+  --------------------------------------------------------- */
+  console.log(
+    `[Leaderboard] velora_system alertType=${JSON.stringify(payload?.data?.alertType)} ` +
+    `place=${JSON.stringify(payload?.data?.place)} ` +
+    `builtInType=${JSON.stringify(payload?.data?.builtInType)} ` +
+    `times=${JSON.stringify(payload?.data?.times)}`
+  );
+
   if (payload?.data?.alertType !== "claim") return;
 
-  /* Which board to show is decided by the claim itself. */
-  const place = payload.data.place;
-  if (place !== "1st" && place !== "2nd") return;
+  /* ---------------------------------------------------------
+     Which board to show is decided by the claim itself —
+     `place` as computed by the worker, or Velora's own
+     builtInType if some other path built this card without
+     resolving place. Reading both costs nothing and removes a
+     whole class of "the card showed but the chart did not".
+  --------------------------------------------------------- */
+  const builtIn = String(payload.data.builtInType || "").trim().toLowerCase();
+
+  const place =
+    payload.data.place ||
+    (builtIn === "first" ? "1st" : builtIn === "second" ? "2nd" : null);
+
+  if (place !== "1st" && place !== "2nd") {
+    console.warn("[Leaderboard] claim with no readable place — not showing");
+    return;
+  }
 
   /* ---------------------------------------------------------
      ⭐ AFTER the claim card, not alongside it.
@@ -236,6 +272,7 @@ function handle(payload) {
     console.log(`[Leaderboard] century claim — holding ${delay / 1000}s for the takeover`);
   }
 
+  console.log(`[Leaderboard] ${place} claim — showing the chart in ${delay / 1000}s`);
   setTimeout(() => show(place), delay);
 }
 
@@ -254,6 +291,10 @@ function startHeartbeat() {
 }
 
 function connect() {
+  /* One socket, always — the floaties source ended up with
+     several and handled every message twice. */
+  if (socket && socket.readyState <= WebSocket.OPEN) return;
+
   try {
     socket = new WebSocket(withKey(WS_URL));
   } catch (err) {
@@ -304,6 +345,17 @@ document.addEventListener("visibilitychange", () => {
     reconnect();
   }
 });
+
+/* ⭐ Build stamp and viewport, printed on load. Says in one
+   line whether this source is running current code and whether
+   OBS gave it the whole frame — the two questions that cost
+   several rounds on the floaties source. */
+console.log(
+  `[Leaderboard] build v134 — canvas ${window.innerWidth} x ${window.innerHeight}` +
+  (window.innerWidth === 1920 && window.innerHeight === 1080
+    ? " ✓"
+    : "  ⚠ NOT 1920x1080 — set the OBS source to 1920x1080 at position 0,0")
+);
 
 connect();
 
