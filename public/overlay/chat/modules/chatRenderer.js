@@ -66,16 +66,80 @@ function normalizeYouTubePayload(payload) {
 const messageQueue = [];
 let queueRunning = false;
 
+/* ---------------------------------------------------------
+   ⭐ A SOUND THAT MISSED ITS MOMENT IS NOISE.
+
+   This queue paces audio: each job plays its sound, waits out
+   its delay, speaks its TTS, then waits 150ms before the next.
+   Every one of those waits is a setTimeout or a speech promise.
+
+   In a browser source sitting in a scene you are NOT currently
+   showing, Chromium throttles timers to roughly one a minute
+   and Web Speech may never signal at all. So the queue stops
+   draining while redemptions keep being added to it. Switch to
+   that scene and the timers wake up — and the entire backlog
+   fires at once, as a wall of sound, for redemptions that were
+   announced correctly on stream half an hour ago by whichever
+   source WAS visible.
+
+   The cards themselves are already in the DOM; this queue only
+   ever governed audio. So a stale job is skipped rather than
+   played: the only thing lost is a sound whose moment has gone,
+   and what is gained is that no hidden scene can ever hoard a
+   backlog and dump it on the stream.
+
+   Twenty seconds is past any reasonable pacing delay (the
+   longest is a reward's own delayMs) while being far short of
+   the minute-plus a throttled timer takes.
+--------------------------------------------------------- */
+const STALE_AUDIO_MS = 20000;
+
 function enqueue(job) {
-  messageQueue.push(job);
+  /* When it was asked for, not when it is reached. */
+  messageQueue.push({ ...job, at: Date.now() });
   if (!queueRunning) processQueue();
 }
+
+/* ---------------------------------------------------------
+   Throw away anything that has gone cold. Called on the way
+   back to visibility, so the backlog is gone BEFORE the timers
+   resume rather than being skipped one by one as it drains.
+--------------------------------------------------------- */
+function pruneStaleQueue(reason) {
+  const before = messageQueue.length;
+  const now = Date.now();
+
+  for (let i = messageQueue.length - 1; i >= 0; i--) {
+    if (now - (messageQueue[i].at || 0) > STALE_AUDIO_MS) messageQueue.splice(i, 1);
+  }
+
+  const dropped = before - messageQueue.length;
+  if (dropped) {
+    console.log(`[Overlay] dropped ${dropped} stale queued sound(s) — ${reason}`);
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) pruneStaleQueue("source became visible");
+});
+
+/* OBS fires pageshow on a scene becoming active in some
+   configurations, and it costs nothing to cover both. */
+window.addEventListener("pageshow", () => pruneStaleQueue("pageshow"));
 
 async function processQueue() {
   queueRunning = true;
 
   while (messageQueue.length > 0) {
     const job = messageQueue.shift();
+
+    /* ⭐ Second line of defence: a job that went cold while
+       sitting in the queue is dropped as it is reached, even if
+       no visibility event ever fired. */
+    if (Date.now() - (job.at || 0) > STALE_AUDIO_MS) {
+      console.log("[Overlay] skipping stale queued sound");
+      continue;
+    }
 
     if (job.soundUrl && window.sharedRewardAudio) {
       try {
