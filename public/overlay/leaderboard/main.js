@@ -36,14 +36,18 @@ const VISIBLE_MS = 20000;
    avatar. */
 const MAX_BARS = 14;
 
-/* How long after the claim card the chart appears. */
-const AFTER_CARD_MS = 5000;
+/* ⚠️ The claim timings that used to live here — AFTER_CARD_MS
+   and the two milestone holds — moved into
+   /overlay/shared/claimSequence.js, because the popups source
+   needs the same numbers and two copies would drift.
 
-/* A century claim runs a full-screen takeover first — see
-   popups/modules/milestone.js. These are its clip lengths
-   plus a beat. */
-const MILESTONE_1ST_MS = 46000;
-const MILESTONE_2ND_MS = 19000;
+   ⚠️ VISIBLE_MS above must stay equal to CHART_MS there: this
+   file decides how long the chart shows, and the shared module
+   decides when the next claim may start, which is computed
+   from that same length. */
+import { createClaimSequencer } from "/overlay/shared/claimSequence.js";
+
+const reserveClaimSlot = createClaimSequencer("Leaderboard");
 
 const MIN_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30000;
@@ -254,26 +258,32 @@ function handle(payload) {
      the write lands and show a stale count for the very
      person being celebrated.
   --------------------------------------------------------- */
-  let delay = AFTER_CARD_MS;
+  /* ---------------------------------------------------------
+     ⭐ THE SLOT, NOT A FIXED DELAY.
 
-  /* ⚠️ A CENTURY CLAIM IS A DIFFERENT ANIMAL.
+     This used to be "five seconds after the card, unless it is
+     a century claim". That is right for one claim and wrong
+     for two: 1st and 2nd are usually claimed seconds apart, so
+     the 2nd card landed on top of the 1st chart.
 
-     The 100th claim triggers the milestone takeover — the
-     whole frame full of numerals and a clip running 43
-     seconds for 1st, 16 for 2nd. A chart sliding up five
-     seconds into that would be fighting it.
+     The sequencer answers "when does this claim get the
+     screen", accounting for anything still running — including
+     the century takeover, whose timing moved into the shared
+     module so the popups source and this one cannot disagree
+     about how long it lasts.
 
-     So on a milestone the chart waits for the takeover to
-     finish instead. Keyed on the same number milestone.js
-     uses; if that ever stops being 100 these two need to
-     move together. */
-  if (Number(payload.data.times) === 100) {
-    delay = place === "1st" ? MILESTONE_1ST_MS : MILESTONE_2ND_MS;
-    console.log(`[Leaderboard] century claim — holding ${delay / 1000}s for the takeover`);
-  }
+     Reserved on arrival, not inside the timeout: two claims in
+     the same tick would otherwise both be told the screen is
+     free.
+  --------------------------------------------------------- */
+  const { chartDelayMs, milestone } = reserveClaimSlot(place, payload.data.times);
 
-  console.log(`[Leaderboard] ${place} claim — showing the chart in ${delay / 1000}s`);
-  setTimeout(() => show(place), delay);
+  console.log(
+    `[Leaderboard] ${place} claim${milestone ? " (century)" : ""} — ` +
+    `chart in ${(chartDelayMs / 1000).toFixed(1)}s`
+  );
+
+  setTimeout(() => show(place), chartDelayMs);
 }
 
 function stopHeartbeat() {

@@ -3,7 +3,13 @@
 import sharedPopups, { loadVeloraAccessToken, sendToChatOverlay } from "/overlay/shared/_sharedPopups.js";
 import { handleRewardPopup } from "./rewardRendererPopups.js";
 import { renderVeloraAlertCard, loadVeloraFonts } from "./veloraRendererPopups.js";
-import { isClaimRedemption, renderClaimAlert } from "./claimAlerts.js";
+import { isClaimRedemption, renderClaimAlert, identifyClaim } from "./claimAlerts.js";
+import { createClaimSequencer } from "/overlay/shared/claimSequence.js";
+
+/* ⭐ One sequencer for this page. The leaderboard source keeps
+   its own and reaches the same answers — see claimSequence.js
+   for why this is a shared rule rather than a shared message. */
+const reserveClaimSlot = createClaimSequencer("Popups");
 import { io } from "https://cdn.socket.io/4.7.2/socket.io.esm.min.js";
 
 /* ---------------------------------------------------------
@@ -615,7 +621,34 @@ function handleVeloraEvent({ event, data, timestamp }, source = "?") {
        they belong in popups only.
     ----------------------------------------------------- */
     if (isClaimRedemption(data)) {
-      renderClaimAlert(data);
+      /* ---------------------------------------------------------
+         ⭐ WAIT FOR THE CLAIM IN FRONT TO FINISH.
+
+         1st and 2nd are usually claimed seconds apart, and each
+         claim owns the screen for its card and then the chart.
+         Rendering on arrival put the 2nd card over the 1st
+         chart.
+
+         The slot is reserved HERE, the moment the event lands,
+         rather than inside the render — two claims arriving in
+         the same tick would otherwise both see a free screen.
+
+         Delay is almost always 0: nothing waits unless
+         something is already running.
+      --------------------------------------------------------- */
+      const place = identifyClaim(data)?.place || null;
+
+      const times =
+        data?.counts?.lifetime ??
+        data?.reward?.counts?.lifetime ??
+        data?.times ??
+        null;
+
+      const { cardDelayMs } = reserveClaimSlot(place, times);
+
+      if (cardDelayMs > 0) setTimeout(() => renderClaimAlert(data), cardDelayMs);
+      else renderClaimAlert(data);
+
       return;
     }
 
