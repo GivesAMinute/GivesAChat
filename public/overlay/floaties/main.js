@@ -34,9 +34,9 @@
    OBS kept serving a floatingEmotes.js from before the
    suppression existed. Bump BOTH when this module changes.
 --------------------------------------------------------- */
-import { maybeFloatEmotes } from "/overlay/chat/modules/floatingEmotes.js?v=2";
+import { maybeFloatEmotes } from "/overlay/chat/modules/floatingEmotes.js?v=3";
 
-const BUILD = "v128";
+const BUILD = "v139";
 
 const WS_URL ="wss://givesachat-cloudflare.benonkoebsch.workers.dev/ws/chat";
 
@@ -330,7 +330,7 @@ document.addEventListener("visibilitychange", () => {
    Anything older than v127 does not print it at all. */
 console.log(
   `[Floaties] build ${BUILD} — bot suppression active, ` +
-  `module floatingEmotes.js?v=2`
+  `module floatingEmotes.js?v=3`
 );
 
 console.log(
