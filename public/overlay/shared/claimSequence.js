@@ -32,13 +32,45 @@
    constants either page owns.
 --------------------------------------------------------- */
 
-/* How long the claim card and its celebration hold the
-   screen. Matches EFFECT_DURATION_MS in claimAlerts.js. */
-export const CARD_MS = 22000;
+/* ---------------------------------------------------------
+   ⭐ TWO DIFFERENT LENGTHS, AND THE CHART CARES ABOUT THE
+      SHORTER ONE.
 
-/* The chart follows the card rather than sharing the screen
-   with it — see the note in leaderboard/main.js. */
-export const CHART_GAP_MS = 5000;
+   A claim puts two things on screen for different spans:
+
+     the CARD     Velora's own `duration`, default 8s, plus an
+                  800ms fade. This is the thing the chart must
+                  not sit on top of.
+
+     the EFFECT   confetti or balloons, a fixed 22s. Ambient,
+                  behind everything, and fine to have still
+                  drifting while the chart is up.
+
+   The old CHART_GAP_MS of 5s put the chart over a card that
+   was still on screen, which is what Benon saw on 1 Jan.
+
+   ⚠️ WE CANNOT READ THE REAL CARD DURATION HERE. It arrives on
+   the alert as `duration`, which the popups renderer uses, but
+   the leaderboard source is fed by a different path and does
+   not reliably get it. So this is a conservative default
+   rather than a measurement: 12s covers the 8s default plus
+   its fade with room to spare.
+
+   If the cards are ever set longer than ~11s in Velora, the
+   chart will start landing on them again and THIS is the
+   number to raise.
+--------------------------------------------------------- */
+export const CARD_VISIBLE_MS = 12000;
+
+/* The effect outlives the card and is deliberately allowed to
+   overlap the chart. Kept here because the slot length below
+   has to account for it. Matches EFFECT_DURATION_MS in
+   claimAlerts.js. */
+export const EFFECT_MS = 22000;
+
+/* A beat between the card clearing and the chart rising, so
+   they read as a sequence rather than a swap. */
+export const CHART_GAP_MS = 1000;
 
 /* VISIBLE_MS in leaderboard/main.js. */
 export const CHART_MS = 20000;
@@ -64,18 +96,24 @@ const MILESTONE_AT = 100;
 export function claimStage(place, times) {
   const milestone = Number(times) === MILESTONE_AT;
 
+  /* How long the thing the chart must wait for stays up. On a
+     milestone that is the takeover, which replaces the card
+     entirely. */
   const cardMs = milestone
     ? (place === "1st" ? MILESTONE_1ST_MS : MILESTONE_2ND_MS)
-    : CARD_MS;
+    : CARD_VISIBLE_MS;
 
-  /* On a milestone the chart waits out the whole takeover
-     instead of cutting in five seconds into it. */
-  const chartStartMs = milestone ? cardMs : CHART_GAP_MS;
+  const chartStartMs = cardMs + CHART_GAP_MS;
 
-  /* The slot ends when the LAST of the two finishes. Taking
-     the card's own duration would end the slot while the
-     chart was still on screen. */
-  const totalMs = Math.max(cardMs, chartStartMs + CHART_MS) + BUFFER_MS;
+  /* ⭐ The slot ends when the LAST thing on screen finishes,
+     and on an ordinary claim that is not always the chart:
+     confetti runs 22s from the start, the chart ends at 33s,
+     so the chart wins — but on a milestone the takeover
+     already outlasts its own effects. Taking the maximum of
+     all three is the only version that cannot be wrong. */
+  const totalMs =
+    Math.max(cardMs, milestone ? 0 : EFFECT_MS, chartStartMs + CHART_MS) +
+    BUFFER_MS;
 
   return { milestone, cardMs, chartStartMs, totalMs };
 }
