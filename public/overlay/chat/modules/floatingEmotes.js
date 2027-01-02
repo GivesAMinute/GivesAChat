@@ -72,10 +72,11 @@ const LIFETIME_MS = 30000;
    matters. */
 const MAX_PER_MESSAGE = 25;
 
-/* 90 → 104: 15% larger, Jan 2027. One constant drives both the
-   image width and the font size used for Unicode emoji, so the
-   two stay the same size as each other. */
-const SIZE_PX = 104;
+/* 90 → 104 → 114: +15% then another +10%, Jan 2027. One
+   constant drives both the image width and the font size used
+   for Unicode emoji, so the two stay the same size as each
+   other. */
+const SIZE_PX = 114;
 
 /* Kept under the chat wrapper's 99999 on purpose. These drift
    across the whole frame, and chat that cannot be read because
